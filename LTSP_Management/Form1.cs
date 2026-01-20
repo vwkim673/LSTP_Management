@@ -49,6 +49,8 @@ namespace LTSP_Management
         public string formatString3 = "yyyyMMdd";
 
         public System.Timers.Timer Display_Timer = new System.Timers.Timer();
+        public System.Timers.Timer Event_Timer = new System.Timers.Timer();
+
         public Form1()
         {
             InitializeComponent();
@@ -87,8 +89,13 @@ namespace LTSP_Management
             Display_Timer.Interval = 500;
             Display_Timer.Elapsed += new System.Timers.ElapsedEventHandler(Display_Timer_Tick);
 
-            tmrService.Enabled = true;
-            tmrService.Interval = 100;
+            Event_Timer.AutoReset = true;
+            Event_Timer.Enabled = true;
+            Event_Timer.Interval = 200;
+            Event_Timer.Elapsed += new System.Timers.ElapsedEventHandler(Event_Timer_Tick);
+
+            tmrService.Enabled = false;
+            //tmrService.Interval = 200;
 
             AppDomain.CurrentDomain.UnhandledException += UnhandledExceptionHandler;
 
@@ -2575,70 +2582,6 @@ namespace LTSP_Management
                 }
             }
 
-            for (int i = 0; i < 6; i++)
-            {
-                GlobalVar.Lane_Occupied[i] = GlobalVar.lane_status[i].bOccupied;
-
-                //GlobalVar.lane_status[i].bJob_Running = GlobalVar.Job_Lane_Running[i];
-                //GlobalVar.lane_status[i].bJob_Performed = GlobalVar.Job_Lane_Completed[i];
-
-                if (i == 0)
-                {
-                    rbLane1_Occupied.Checked = GlobalVar.lane_status[i].bOccupied;
-                    rbLane1_CPS_Running.Checked = GlobalVar.lane_status[i].bCPS_Running;
-                    rbLane1_Job_Running.Checked = GlobalVar.lane_status[i].bJob_Running;
-                    rbLane1_CPS_Done.Checked = GlobalVar.lane_status[i].bCPS_Performed;
-                    rbLane1_Job_Done.Checked = GlobalVar.lane_status[i].bJob_Performed;
-                }
-                else if (i == 1)
-                {
-                    rbLane2_Occupied.Checked = GlobalVar.lane_status[i].bOccupied;
-                    rbLane2_CPS_Running.Checked = GlobalVar.lane_status[i].bCPS_Running;
-                    rbLane2_Job_Running.Checked = GlobalVar.lane_status[i].bJob_Running;
-                    rbLane2_CPS_Done.Checked = GlobalVar.lane_status[i].bCPS_Performed;
-                    rbLane2_Job_Done.Checked = GlobalVar.lane_status[i].bJob_Performed;
-                }
-                else if (i == 2)
-                {
-                    rbLane3_Occupied.Checked = GlobalVar.lane_status[i].bOccupied;
-                    rbLane3_CPS_Running.Checked = GlobalVar.lane_status[i].bCPS_Running;
-                    rbLane3_Job_Running.Checked = GlobalVar.lane_status[i].bJob_Running;
-                    rbLane3_CPS_Done.Checked = GlobalVar.lane_status[i].bCPS_Performed;
-                    rbLane3_Job_Done.Checked = GlobalVar.lane_status[i].bJob_Performed;
-                }
-                else if (i == 3)
-                {
-                    rbLane4_Occupied.Checked = GlobalVar.lane_status[i].bOccupied;
-                    rbLane4_CPS_Running.Checked = GlobalVar.lane_status[i].bCPS_Running;
-                    rbLane4_Job_Running.Checked = GlobalVar.lane_status[i].bJob_Running;
-                    rbLane4_CPS_Done.Checked = GlobalVar.lane_status[i].bCPS_Performed;
-                    rbLane4_Job_Done.Checked = GlobalVar.lane_status[i].bJob_Performed;
-                }
-                else if (i == 4)
-                {
-                    rbLane5_Occupied.Checked = GlobalVar.lane_status[i].bOccupied;
-                    rbLane5_CPS_Running.Checked = GlobalVar.lane_status[i].bCPS_Running;
-                    rbLane5_Job_Running.Checked = GlobalVar.lane_status[i].bJob_Running;
-                    rbLane5_CPS_Done.Checked = GlobalVar.lane_status[i].bCPS_Performed;
-                    rbLane5_Job_Done.Checked = GlobalVar.lane_status[i].bJob_Performed;
-                }
-                else if (i == 5)
-                {
-                    rbLane6_Occupied.Checked = GlobalVar.lane_status[i].bOccupied;
-                    rbLane6_CPS_Running.Checked = GlobalVar.lane_status[i].bCPS_Running;
-                    rbLane6_Job_Running.Checked = GlobalVar.lane_status[i].bJob_Running;
-                    rbLane6_CPS_Done.Checked = GlobalVar.lane_status[i].bCPS_Performed;
-                    rbLane6_Job_Done.Checked = GlobalVar.lane_status[i].bJob_Performed;
-                }
-            }
-
-            if (GlobalVar.ZB1_CPS_Enable) txtZB_CPS1.Text = GlobalVar.ZB1_CPS_ZB_Num.ToString();
-            else txtZB_CPS1.Text = "-1";
-            if (GlobalVar.ZB2_CPS_Enable) txtZB_CPS2.Text = GlobalVar.ZB2_CPS_ZB_Num.ToString();
-            else txtZB_CPS2.Text = "-1";
-            if (GlobalVar.ZB3_CPS_Enable) txtZB_CPS3.Text = GlobalVar.ZB3_CPS_ZB_Num.ToString();
-            else txtZB_CPS3.Text = "-1";
-
             var Elapsed = DateTime.Now - tStart;
             if (Elapsed.TotalMilliseconds > 100)
             {
@@ -2660,10 +2603,201 @@ namespace LTSP_Management
                         IOListViewer.UpdateValue(DataValue1, "SCIMSAddr", "OffsetValue", "DataType", "Remark");
                     }
                 }; this.Invoke(Time_Display);
+
+                this.Invoke(new Action(() =>
+                {
+
+                    for (int i = 0; i < 6; i++)
+                    {
+                        GlobalVar.Lane_Occupied[i] = GlobalVar.lane_status[i].bOccupied;
+
+                        //GlobalVar.lane_status[i].bJob_Running = GlobalVar.Job_Lane_Running[i];
+                        //GlobalVar.lane_status[i].bJob_Performed = GlobalVar.Job_Lane_Completed[i];
+
+                        if (i == 0)
+                        {
+                            rbLane1_Occupied.Checked = GlobalVar.lane_status[i].bOccupied;
+                            rbLane1_CPS_Running.Checked = GlobalVar.lane_status[i].bCPS_Running;
+                            rbLane1_Job_Running.Checked = GlobalVar.lane_status[i].bJob_Running;
+                            rbLane1_CPS_Done.Checked = GlobalVar.lane_status[i].bCPS_Performed;
+                            rbLane1_Job_Done.Checked = GlobalVar.lane_status[i].bJob_Performed;
+                        }
+                        else if (i == 1)
+                        {
+                            rbLane2_Occupied.Checked = GlobalVar.lane_status[i].bOccupied;
+                            rbLane2_CPS_Running.Checked = GlobalVar.lane_status[i].bCPS_Running;
+                            rbLane2_Job_Running.Checked = GlobalVar.lane_status[i].bJob_Running;
+                            rbLane2_CPS_Done.Checked = GlobalVar.lane_status[i].bCPS_Performed;
+                            rbLane2_Job_Done.Checked = GlobalVar.lane_status[i].bJob_Performed;
+                        }
+                        else if (i == 2)
+                        {
+                            rbLane3_Occupied.Checked = GlobalVar.lane_status[i].bOccupied;
+                            rbLane3_CPS_Running.Checked = GlobalVar.lane_status[i].bCPS_Running;
+                            rbLane3_Job_Running.Checked = GlobalVar.lane_status[i].bJob_Running;
+                            rbLane3_CPS_Done.Checked = GlobalVar.lane_status[i].bCPS_Performed;
+                            rbLane3_Job_Done.Checked = GlobalVar.lane_status[i].bJob_Performed;
+                        }
+                        else if (i == 3)
+                        {
+                            rbLane4_Occupied.Checked = GlobalVar.lane_status[i].bOccupied;
+                            rbLane4_CPS_Running.Checked = GlobalVar.lane_status[i].bCPS_Running;
+                            rbLane4_Job_Running.Checked = GlobalVar.lane_status[i].bJob_Running;
+                            rbLane4_CPS_Done.Checked = GlobalVar.lane_status[i].bCPS_Performed;
+                            rbLane4_Job_Done.Checked = GlobalVar.lane_status[i].bJob_Performed;
+                        }
+                        else if (i == 4)
+                        {
+                            rbLane5_Occupied.Checked = GlobalVar.lane_status[i].bOccupied;
+                            rbLane5_CPS_Running.Checked = GlobalVar.lane_status[i].bCPS_Running;
+                            rbLane5_Job_Running.Checked = GlobalVar.lane_status[i].bJob_Running;
+                            rbLane5_CPS_Done.Checked = GlobalVar.lane_status[i].bCPS_Performed;
+                            rbLane5_Job_Done.Checked = GlobalVar.lane_status[i].bJob_Performed;
+                        }
+                        else if (i == 5)
+                        {
+                            rbLane6_Occupied.Checked = GlobalVar.lane_status[i].bOccupied;
+                            rbLane6_CPS_Running.Checked = GlobalVar.lane_status[i].bCPS_Running;
+                            rbLane6_Job_Running.Checked = GlobalVar.lane_status[i].bJob_Running;
+                            rbLane6_CPS_Done.Checked = GlobalVar.lane_status[i].bCPS_Performed;
+                            rbLane6_Job_Done.Checked = GlobalVar.lane_status[i].bJob_Performed;
+                        }
+                    }
+                }));
+
+                string temp_val1 = "-1";
+                if (GlobalVar.ZB1_CPS_Enable)
+                {
+                    temp_val1 = GlobalVar.ZB1_CPS_ZB_Num.ToString();
+                }
+                if (txtZB_CPS1.InvokeRequired)
+                {
+                    txtZB_CPS1.Invoke(new Action(() =>
+                    {
+                        txtZB_CPS1.Text = temp_val1;
+                    }));
+                }
+                else
+                {
+                    txtZB_CPS1.Text = temp_val1;
+                }
+
+                string temp_val2 = "-1";
+                if (GlobalVar.ZB2_CPS_Enable)
+                {
+                    temp_val2 = GlobalVar.ZB2_CPS_ZB_Num.ToString();
+                }
+                if (txtZB_CPS2.InvokeRequired)
+                {
+                    txtZB_CPS2.Invoke(new Action(() =>
+                    {
+                        txtZB_CPS2.Text = temp_val2;
+                    }));
+                }
+                else
+                {
+                    txtZB_CPS2.Text = temp_val2;
+                }
+
+                string temp_val3 = "-1";
+                if (GlobalVar.ZB3_CPS_Enable)
+                {
+                    temp_val3 = GlobalVar.ZB3_CPS_ZB_Num.ToString();
+                }
+                if (txtZB_CPS3.InvokeRequired)
+                {
+                    txtZB_CPS3.Invoke(new Action(() =>
+                    {
+                        txtZB_CPS3.Text = temp_val3;
+                    }));
+                }
+                else
+                {
+                    txtZB_CPS3.Text = temp_val3;
+                }
+
             }
             catch (Exception ex)
             {
                 DebugTextBox.UpdateDebugWindow("GetImage1_Tick Error ] " + ex.StackTrace + "\r\n" + ex.Message + "\r\n" + ex.Source);
+            }
+        }
+        private void Event_Timer_Tick(object sender, EventArgs e)
+        {
+            try
+            {
+                if (GlobalVar.Reconnection_Delay.AddSeconds(3) < DateTime.Now)
+                {
+
+                    if (GlobalVar.FLZ_Enable && GlobalVar.FLZ_ip != null) FLZ_ConnectionCheck();
+                    if (GlobalVar.FRZ_Enable && GlobalVar.FRZ_ip != null) FRZ_ConnectionCheck();
+                    if (GlobalVar.CLZ_Enable && GlobalVar.CLZ_ip != null) CLZ_ConnectionCheck();
+                    //if (GlobalVar.CRZ_Enable && GlobalVar.CRZ_ip != null) CRZ_ConnectionCheck();
+
+                    if (GlobalVar.RLT_Enable) RLT_ConnectionCheck();
+                    if (GlobalVar.RRT_Enable) RRT_ConnectionCheck();
+
+                    if (GlobalVar.CLODS_Enable) CLODS_ConnectionCheck();
+
+                    //for now disabled.
+                    if (GlobalVar.CPS_Enable) CPS_ConnectionCheck();
+
+                    if (GlobalVar.ZB1_CPS_Enable && GlobalVar.ZB1_CPS_ip != null) ZB1_CPS_ConnectionCheck();
+                    if (GlobalVar.ZB2_CPS_Enable && GlobalVar.ZB2_CPS_ip != null) ZB2_CPS_ConnectionCheck();
+                    if (GlobalVar.ZB3_CPS_Enable && GlobalVar.ZB3_CPS_ip != null) ZB3_CPS_ConnectionCheck();
+
+                    //PLC connection.
+                    ConnectionCheck();
+
+                    GlobalVar.Reconnection_Delay = DateTime.Now;
+                }
+
+                if (GlobalVar.PLCData_Send.AddMilliseconds(GlobalVar.nInterval_Send) < DateTime.Now && Socket_PLC != null)
+                {
+                    DataSetup();
+                    if (Socket_PLC.Connected && SckSConnected)
+                    {
+                        Send_data();
+                        GlobalVar.PLCData_Send = DateTime.Now;
+                    }
+                }
+
+                if (LaneStatusUpdate_Interval.AddMilliseconds(200) < DateTime.Now)
+                {
+                    //Update Lane Status
+                    LaneStatusUpdate();
+                    LaneStatusUpdate_Interval = DateTime.Now;
+                }
+
+                if (HeartBeatCheck_Interval.AddMilliseconds(500) < DateTime.Now)
+                {
+                    if (CPS_Client != null)
+                    {
+                        if (CPS_Client.Connected)
+                        {
+                            bool valid = HeartBeat_Check_CPS();
+                            if (!valid) GlobalVar.heartbeat_fault_counter_CPS++;
+                            else
+                            {
+                                GlobalVar.heartbeat_fault_counter_CPS = 0;
+                                GlobalVar.HeartBeat_Fault_CPS = false;
+                            }
+
+                            if (GlobalVar.heartbeat_fault_counter_CPS > 3 && !GlobalVar.HeartBeat_Fault_CPS)
+                            {
+                                GlobalVar.HeartBeat_Fault_CPS = true;
+                                DebugTextBox.UpdateDebugWindow("CPS Heartbeat fault!");
+                            }
+                        }
+                    }
+
+                    HeartBeatCheck_Interval = DateTime.Now;
+                }
+
+            }
+            catch (Exception ex)
+            {
+                DebugTextBox.UpdateDebugWindow("Event Timer error: " + ex.Message);
             }
         }
         private void tmrService_Tick(object sender, EventArgs e)
