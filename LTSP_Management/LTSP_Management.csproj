@@ -101,6 +101,7 @@
     <Compile Include="Send_Receive.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="SvoUtil.cs" />
     <EmbeddedResource Include="Form1.resx">
       <DependentUpon>Form1.cs</DependentUpon>
     </EmbeddedResource>

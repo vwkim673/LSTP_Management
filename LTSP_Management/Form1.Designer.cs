@@ -43,6 +43,7 @@ namespace LTSP_Management
             this.timer1 = new System.Windows.Forms.Timer(this.components);
             this.groupBox1 = new System.Windows.Forms.GroupBox();
             this.groupBox8 = new System.Windows.Forms.GroupBox();
+            this.btnNginxDownload = new System.Windows.Forms.Button();
             this.txtZB_CPS3 = new System.Windows.Forms.TextBox();
             this.label3 = new System.Windows.Forms.Label();
             this.txtZB_CPS2 = new System.Windows.Forms.TextBox();
@@ -121,7 +122,7 @@ namespace LTSP_Management
             // setupToolStripMenuItem
             // 
             this.setupToolStripMenuItem.Name = "setupToolStripMenuItem";
-            this.setupToolStripMenuItem.Size = new System.Drawing.Size(50, 20);
+            this.setupToolStripMenuItem.Size = new System.Drawing.Size(49, 20);
             this.setupToolStripMenuItem.Text = "Setup";
             this.setupToolStripMenuItem.Visible = false;
             this.setupToolStripMenuItem.Click += new System.EventHandler(this.setupToolStripMenuItem_Click);
@@ -198,6 +199,7 @@ namespace LTSP_Management
             // 
             // groupBox8
             // 
+            this.groupBox8.Controls.Add(this.btnNginxDownload);
             this.groupBox8.Controls.Add(this.txtZB_CPS3);
             this.groupBox8.Controls.Add(this.label3);
             this.groupBox8.Controls.Add(this.txtZB_CPS2);
@@ -210,6 +212,17 @@ namespace LTSP_Management
             this.groupBox8.TabIndex = 10;
             this.groupBox8.TabStop = false;
             this.groupBox8.Text = "ZedBox-CPS";
+            // 
+            // btnNginxDownload
+            // 
+            this.btnNginxDownload.Location = new System.Drawing.Point(184, 59);
+            this.btnNginxDownload.Name = "btnNginxDownload";
+            this.btnNginxDownload.Size = new System.Drawing.Size(75, 23);
+            this.btnNginxDownload.TabIndex = 6;
+            this.btnNginxDownload.Text = "Nginx Test";
+            this.btnNginxDownload.UseVisualStyleBackColor = true;
+            this.btnNginxDownload.Visible = false;
+            this.btnNginxDownload.Click += new System.EventHandler(this.btnNginxDownload_Click);
             // 
             // txtZB_CPS3
             // 
@@ -770,6 +783,7 @@ namespace LTSP_Management
         private System.Windows.Forms.Label label2;
         private System.Windows.Forms.TextBox txtZB_CPS1;
         private System.Windows.Forms.Label label1;
+        private System.Windows.Forms.Button btnNginxDownload;
     }
 }
 

@@ -18,6 +18,7 @@ using System.Threading;
 
 using System.Net;
 using System.Net.Sockets;
+using System.Net.Http;
 
 using Emgu.CV;
 using Emgu.CV.Structure;
@@ -2958,6 +2959,12 @@ namespace LTSP_Management
                 IOItems.SetValue(IOList, "Se_RRT_enabled_process", (bool)GlobalVar.RRT_sVar.bEnabledProcess);
                 IOItems.SetValue(IOList, "Se_RRT_enabled_logging", (bool)GlobalVar.RRT_sVar.bEnabledLogging);
 
+                //20260206 Added.
+                IOItems.SetValue(IOList, "Se_FLZ_YT_Detected", (bool)GlobalVar.FLZ_sVar.bDetectedCST);
+                IOItems.SetValue(IOList, "Se_FRZ_YT_Detected", (bool)GlobalVar.FRZ_sVar.bDetectedCST);
+                IOItems.SetValue(IOList, "Se_CZ_YT_Detected", (bool)GlobalVar.CLZ_sVar.bDetectedCST);
+                IOItems.SetValue(IOList, "Se_RLT_YT_Detected", (bool)GlobalVar.RLT_sVar.bDetectedCST);
+                IOItems.SetValue(IOList, "Se_RRT_YT_Detected", (bool)GlobalVar.RRT_sVar.bDetectedCST);
 
                 if (FLZ_Client != null) IOItems.SetValue(IOList, "Se_Front_Left_Sck_Connected", (bool)FLZ_Client.Connected);
                 else IOItems.SetValue(IOList, "Se_Front_Left_Sck_Connected", (bool)false);
@@ -4039,6 +4046,21 @@ namespace LTSP_Management
         private void Form1_FormClosing(object sender, FormClosingEventArgs e)
         {
             DebugTextBox.Shutdown();
+        }
+
+        private async void btnNginxDownload_Click(object sender, EventArgs e)
+        {
+            btnNginxDownload.Enabled = false; // 중복 클릭 방지
+
+            // 비동기로 실행되므로 다운로드 중에도 UI가 멈추지 않습니다.
+            bool success = await SvoUtil.DownloadSvo("FLZ", "192.168.15.245", "zedx_processor", "20251010_003635_218_CPS_ZedX_B2I3_v1.1_LANE1.svo2", @"SAVE/FLZ/B2I3/20251010_003635_218_CPS_ZedX_B2I3_v1.1_LANE1.svo2");
+
+            if (success)
+                MessageBox.Show("성공!");
+            else
+                MessageBox.Show("실패! 젯슨 설정이나 네트워크를 확인하세요.");
+
+            btnNginxDownload.Enabled = true;
         }
     }
 }
