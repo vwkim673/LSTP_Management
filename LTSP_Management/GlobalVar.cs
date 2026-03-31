@@ -1,19 +1,21 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Net;
-
-using Emgu.CV;
-using Emgu.CV.Structure;
+﻿using Emgu.CV;
 using Emgu.CV.Cuda;
 using Emgu.CV.CvEnum;
-using System.Windows.Forms;
+using Emgu.CV.Structure;
 using Microsoft.WindowsAPICodePack.Dialogs;
-using System.Windows.Forms.VisualStyles;
-using System.Net.NetworkInformation;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Diagnostics.Contracts;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using System.Windows.Forms.VisualStyles;
 
 namespace LTSP_Management
 {
@@ -261,6 +263,297 @@ namespace LTSP_Management
         }
     }
 
+    public sealed class ChildProcessSupervisor : IDisposable
+    {
+        private readonly string _exePath;
+        private readonly string _arguments;
+        private readonly TimeSpan _healthCheckInterval;
+        private readonly object _sync = new object();
+
+        private Process _process;
+        private System.Threading.Timer _healthTimer;
+        private bool _disposed;
+        private bool _stopping;
+
+        public event Action<int> ProcessStarted;
+        public event Action<int> ProcessRestarted;
+        public event Action<int> ProcessExited;
+
+        public ChildProcessSupervisor(string exePath)
+            : this(exePath, "", TimeSpan.FromSeconds(5))
+        {
+        }
+
+        public ChildProcessSupervisor(string exePath, string arguments)
+            : this(exePath, arguments, TimeSpan.FromSeconds(5))
+        {
+        }
+
+        public ChildProcessSupervisor(string exePath, string arguments, TimeSpan healthCheckInterval)
+        {
+            if (string.IsNullOrWhiteSpace(exePath))
+                throw new ArgumentException("exePath is required.", "exePath");
+
+            if (!File.Exists(exePath))
+                throw new FileNotFoundException("Executable not found.", exePath);
+
+            _exePath = exePath;
+            _arguments = arguments ?? "";
+            _healthCheckInterval = healthCheckInterval;
+        }
+
+        public int? CurrentPid
+        {
+            get
+            {
+                lock (_sync)
+                {
+                    if (_process == null)
+                        return null;
+
+                    try
+                    {
+                        if (_process.HasExited)
+                            return null;
+
+                        return _process.Id;
+                    }
+                    catch
+                    {
+                        return null;
+                    }
+                }
+            }
+        }
+
+        public bool IsRunning
+        {
+            get
+            {
+                lock (_sync)
+                {
+                    return IsProcessAlive(_process);
+                }
+            }
+        }
+
+        public void Start()
+        {
+            ThrowIfDisposed();
+
+            lock (_sync)
+            {
+                _stopping = false;
+
+                if (IsProcessAlive(_process))
+                    return;
+
+                StartProcessLocked(false);
+
+                if (_healthTimer == null)
+                {
+                    _healthTimer = new System.Threading.Timer(
+                        HealthCheckCallback,
+                        null,
+                        _healthCheckInterval,
+                        _healthCheckInterval);
+                }
+            }
+        }
+
+        public void EnsureRunning()
+        {
+            ThrowIfDisposed();
+
+            lock (_sync)
+            {
+                if (_stopping)
+                    return;
+
+                if (IsProcessAlive(_process))
+                    return;
+
+                StartProcessLocked(true);
+            }
+        }
+
+        public void Stop()
+        {
+            lock (_sync)
+            {
+                _stopping = true;
+
+                if (_healthTimer != null)
+                {
+                    _healthTimer.Dispose();
+                    _healthTimer = null;
+                }
+
+                if (_process != null)
+                {
+                    try
+                    {
+                        if (!_process.HasExited)
+                        {
+                            _process.Kill();
+                            _process.WaitForExit(5000);
+                        }
+                    }
+                    catch
+                    {
+                    }
+                    finally
+                    {
+                        try
+                        {
+                            _process.Dispose();
+                        }
+                        catch
+                        {
+                        }
+
+                        _process = null;
+                    }
+                }
+            }
+        }
+
+        private void HealthCheckCallback(object state)
+        {
+            try
+            {
+                EnsureRunning();
+            }
+            catch
+            {
+            }
+        }
+
+        private void StartProcessLocked(bool isRestart)
+        {
+            CleanupDeadProcessLocked();
+
+            Process process = new Process();
+            process.StartInfo = new ProcessStartInfo
+            {
+                FileName = _exePath,
+                Arguments = _arguments,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WorkingDirectory = Path.GetDirectoryName(_exePath)
+            };
+            process.EnableRaisingEvents = true;
+            process.Exited += OnProcessExited;
+
+            bool started = process.Start();
+            if (!started)
+                throw new InvalidOperationException("Failed to start child process.");
+
+            _process = process;
+
+            if (isRestart)
+            {
+                if (ProcessRestarted != null)
+                    ProcessRestarted(process.Id);
+            }
+            else
+            {
+                if (ProcessStarted != null)
+                    ProcessStarted(process.Id);
+            }
+        }
+
+        private void OnProcessExited(object sender, EventArgs e)
+        {
+            Process exitedProcess = sender as Process;
+            int pid = -1;
+
+            if (exitedProcess != null)
+            {
+                try
+                {
+                    pid = exitedProcess.Id;
+                }
+                catch
+                {
+                }
+            }
+
+            if (ProcessExited != null)
+                ProcessExited(pid);
+
+            lock (_sync)
+            {
+                if (_stopping || _disposed)
+                    return;
+            }
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    EnsureRunning();
+                }
+                catch
+                {
+                }
+            });
+        }
+
+        private void CleanupDeadProcessLocked()
+        {
+            if (_process == null)
+                return;
+
+            if (IsProcessAlive(_process))
+                return;
+
+            try
+            {
+                _process.Dispose();
+            }
+            catch
+            {
+            }
+
+            _process = null;
+        }
+
+        private static bool IsProcessAlive(Process process)
+        {
+            if (process == null)
+                return false;
+
+            try
+            {
+                return !process.HasExited;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private void ThrowIfDisposed()
+        {
+            if (_disposed)
+                throw new ObjectDisposedException("ChildProcessSupervisor");
+        }
+
+        public void Dispose()
+        {
+            lock (_sync)
+            {
+                if (_disposed)
+                    return;
+
+                _disposed = true;
+            }
+
+            Stop();
+        }
+    }
+
     class GlobalVar
     {
         #region PLC
@@ -464,6 +757,9 @@ namespace LTSP_Management
         public static bool RLT_Data_Sent = false;
 
         public static DateTime RLT_Data_Send_Time = DateTime.Now;
+
+        public static ChildProcessSupervisor RLT_worker;
+
         #endregion
         #region Rear-Right Tmini
         public const string RRT_ip = "127.0.0.1";
@@ -481,8 +777,20 @@ namespace LTSP_Management
         public static bool RRT_Data_Sent = false;
 
         public static DateTime RRT_Data_Send_Time = DateTime.Now;
+
+        public static ChildProcessSupervisor RRT_worker;
+
         #endregion
 
+        //2026.03.19 Thread 중복실행 방지.
+        public static bool FLZ_Retrieve_thread_on = false;
+        public static bool FRZ_Retrieve_thread_on = false;
+        public static bool CLZ_Retrieve_thread_on = false;
+        public static bool CRZ_Retrieve_thread_on = false;
+        public static bool ZB1_CPS_Retrieve_thread_on = false;
+        public static bool ZB2_CPS_Retrieve_thread_on = false;
+        public static bool ZB3_CPS_Retrieve_thread_on = false;
+        
         //2025.08.21 Adding CPS interface variables.
         #region CPS T-Mini
 
@@ -496,6 +804,8 @@ namespace LTSP_Management
         public static bool CPS_Data_Received = false;
         public static bool CPS_Data_Sent = false;
         public static DateTime CPS_Data_Send_Time = DateTime.Now;
+
+        public static ChildProcessSupervisor CPS_worker;
 
         //not in use.
         public static SocketVar CPS_sVar = default;
@@ -600,6 +910,7 @@ namespace LTSP_Management
 
         public static string TMINI_LEFT_PATH;
         public static string TMINI_RIGHT_PATH;
+        public static string TMINI_CPS_PATH;
 
         public static bool Enable_Tmini_Restart = false;
 

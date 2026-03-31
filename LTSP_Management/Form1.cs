@@ -100,6 +100,85 @@ namespace LTSP_Management
 
             AppDomain.CurrentDomain.UnhandledException += UnhandledExceptionHandler;
 
+            //2026-03-25 Program checks and restarts.
+            if (GlobalVar.RLT_Enable)
+            {
+                GlobalVar.RLT_worker = new ChildProcessSupervisor(GlobalVar.TMINI_LEFT_PATH);
+
+                //RLT
+                GlobalVar.RLT_worker.ProcessStarted += delegate (int pid)
+                {
+                   DebugTextBox.UpdateDebugWindow("[RLT Worker Started] PID=" + pid.ToString());
+                };
+
+                GlobalVar.RLT_worker.ProcessRestarted += delegate (int pid)
+                {
+                    DebugTextBox.UpdateDebugWindow("[RLT Worker Restarted] PID=" + pid);
+                };
+
+                GlobalVar.RLT_worker.ProcessExited += delegate (int pid)
+                {
+                    DebugTextBox.UpdateDebugWindow("[RLT Worker Exited] PID=" + pid);
+                };
+
+                GlobalVar.RLT_worker.Start();
+
+                DebugTextBox.UpdateDebugWindow("TMini Left Worker Started.");
+            }
+
+            if (GlobalVar.RRT_Enable)
+            {
+                GlobalVar.RRT_worker = new ChildProcessSupervisor(GlobalVar.TMINI_RIGHT_PATH);
+
+                //RRT
+                GlobalVar.RRT_worker.ProcessStarted += delegate (int pid)
+                {
+                    Console.WriteLine("[RRT Worker Started] PID=" + pid);
+                };
+
+                GlobalVar.RRT_worker.ProcessRestarted += delegate (int pid)
+                {
+                    Console.WriteLine("[RRT Worker Restarted] PID=" + pid);
+                };
+
+                GlobalVar.RRT_worker.ProcessExited += delegate (int pid)
+                {
+                    Console.WriteLine("[RRT Worker Exited] PID=" + pid);
+                };
+
+                GlobalVar.RRT_worker.Start();
+
+                DebugTextBox.UpdateDebugWindow("TMini Right Worker Started.");
+            }
+
+
+            if (GlobalVar.CPS_Enable)
+            {
+                GlobalVar.CPS_worker = new ChildProcessSupervisor(GlobalVar.TMINI_CPS_PATH);
+
+                //CPS
+                GlobalVar.CPS_worker.ProcessStarted += delegate (int pid)
+                {
+                    Console.WriteLine("[CPS Worker Started] PID=" + pid);
+                };
+
+                GlobalVar.CPS_worker.ProcessRestarted += delegate (int pid)
+                {
+                    Console.WriteLine("[CPS Worker Restarted] PID=" + pid);
+                };
+
+                GlobalVar.CPS_worker.ProcessExited += delegate (int pid)
+                {
+                    Console.WriteLine("[CPS Worker Exited] PID=" + pid);
+                };
+
+
+                //Start the program.
+                GlobalVar.CPS_worker.Start();
+
+                DebugTextBox.UpdateDebugWindow("TMini CPS Worker Started.");
+
+            }
             DebugTextBoxOrg.UpdateDebugWindow("LTSP Management " + Ver_info + " Start!");
         }
         static void UnhandledExceptionHandler(object sender, UnhandledExceptionEventArgs e)
@@ -186,6 +265,7 @@ namespace LTSP_Management
                 string section = "CPS";
                 GlobalVar.CPS_Enable = Convert.ToBoolean(IniHandler.GetIniValue(section, "ENABLE", "false"));
                 GlobalVar.CPS_port = Convert.ToInt16(IniHandler.GetIniValue(section, "PORT", "8001"));
+                GlobalVar.TMINI_CPS_PATH = IniHandler.GetIniValue(section, "PATH", "");
             }
 
             {
@@ -1148,11 +1228,14 @@ namespace LTSP_Management
                     DebugTextBox.UpdateDebugWindow("Retrieve Data Requested on " + refCommVar.location);
                     if (refCommVar.location == "FRONT_LEFT")
                     {
-                        if (GlobalVar.FLZ_last_retrieved_filename != GlobalVar.FLZ_last_save_filename)
+                        if (GlobalVar.FLZ_last_retrieved_filename != GlobalVar.FLZ_last_save_filename && !GlobalVar.FLZ_Retrieve_thread_on)
                         {
+                            GlobalVar.FLZ_Retrieve_thread_on = true;
                             //retrieve in separate thread?
                             Thread retrieveDataThread = new Thread(GetFileSCP);
                             retrieveDataThread.Start("FRONT_LEFT");
+
+                            
                         }
                         else
                         {
@@ -1161,11 +1244,14 @@ namespace LTSP_Management
                     }
                     else if (refCommVar.location == "FRONT_RIGHT")
                     {
-                        if (GlobalVar.FRZ_last_retrieved_filename != GlobalVar.FRZ_last_save_filename)
+                        if (GlobalVar.FRZ_last_retrieved_filename != GlobalVar.FRZ_last_save_filename && !GlobalVar.FRZ_Retrieve_thread_on)
                         {
+                            GlobalVar.FRZ_Retrieve_thread_on = true;
                             //retrieve in separate thread?
                             Thread retrieveDataThread = new Thread(GetFileSCP);
                             retrieveDataThread.Start("FRONT_RIGHT");
+
+                          
                         }
                         else
                         {
@@ -1174,8 +1260,9 @@ namespace LTSP_Management
                     }
                     else if (refCommVar.location == "CENTER_LEFT")
                     {
-                        if (GlobalVar.CLZ_last_retrieved_filename != GlobalVar.CLZ_last_save_filename)
+                        if (GlobalVar.CLZ_last_retrieved_filename != GlobalVar.CLZ_last_save_filename && !GlobalVar.CLZ_Retrieve_thread_on)
                         {
+                            GlobalVar.CLZ_Retrieve_thread_on = true;
                             //retrieve in separate thread?
                             Thread retrieveDataThread = new Thread(GetFileSCP);
                             retrieveDataThread.Start("CENTER_LEFT");
@@ -1187,11 +1274,14 @@ namespace LTSP_Management
                     }
                     else if (refCommVar.location == "CENTER_RIGHT")
                     {
-                        if (GlobalVar.CRZ_last_retrieved_filename != GlobalVar.CRZ_last_save_filename)
+                        if (GlobalVar.CRZ_last_retrieved_filename != GlobalVar.CRZ_last_save_filename && !GlobalVar.CRZ_Retrieve_thread_on)
                         {
+                            GlobalVar.CRZ_Retrieve_thread_on = true;
                             //retrieve in separate thread?
                             Thread retrieveDataThread = new Thread(GetFileSCP);
                             retrieveDataThread.Start("CENTER_RIGHT");
+
+                           
                         }
                         else
                         {
@@ -1201,11 +1291,14 @@ namespace LTSP_Management
 
                     else if (refCommVar.location == "FRONT_CPS1")
                     {
-                        if (GlobalVar.ZB1_CPS_last_retrieved_filename != GlobalVar.ZB1_CPS_last_save_filename)
+                        if (GlobalVar.ZB1_CPS_last_retrieved_filename != GlobalVar.ZB1_CPS_last_save_filename && !GlobalVar.ZB1_CPS_Retrieve_thread_on)
                         {
+
+                            GlobalVar.ZB1_CPS_Retrieve_thread_on = true;
                             //retrieve in separate thread?
                             Thread retrieveDataThread = new Thread(GetFileSCP);
                             retrieveDataThread.Start("FRONT_CPS1");
+
                         }
                         else
                         {
@@ -1214,11 +1307,14 @@ namespace LTSP_Management
                     }
                     else if (refCommVar.location == "FRONT_CPS2")
                     {
-                        if (GlobalVar.ZB2_CPS_last_retrieved_filename != GlobalVar.ZB2_CPS_last_save_filename)
+                        if (GlobalVar.ZB2_CPS_last_retrieved_filename != GlobalVar.ZB2_CPS_last_save_filename && !GlobalVar.ZB2_CPS_Retrieve_thread_on)
                         {
+                            GlobalVar.ZB2_CPS_Retrieve_thread_on = true;
                             //retrieve in separate thread?
                             Thread retrieveDataThread = new Thread(GetFileSCP);
                             retrieveDataThread.Start("FRONT_CPS2");
+
+                           
                         }
                         else
                         {
@@ -1227,11 +1323,14 @@ namespace LTSP_Management
                     }
                     else if (refCommVar.location == "FRONT_CPS3")
                     {
-                        if (GlobalVar.ZB3_CPS_last_retrieved_filename != GlobalVar.ZB3_CPS_last_save_filename)
+                        if (GlobalVar.ZB3_CPS_last_retrieved_filename != GlobalVar.ZB3_CPS_last_save_filename && !GlobalVar.ZB3_CPS_Retrieve_thread_on)
                         {
+                            GlobalVar.ZB3_CPS_Retrieve_thread_on = true;
                             //retrieve in separate thread?
                             Thread retrieveDataThread = new Thread(GetFileSCP);
                             retrieveDataThread.Start("FRONT_CPS3");
+
+                           
                         }
                         else
                         {
@@ -1359,6 +1458,9 @@ namespace LTSP_Management
                     }
                     GlobalVar.FLZ_last_retrieved_filename = GlobalVar.FLZ_last_save_filename;
                     GlobalVar.FLZ_sVar.bRetrieve_Completed = true;
+
+                    GlobalVar.FLZ_Retrieve_thread_on = false;
+
                 }
                 else if (loc == "FRONT_RIGHT")
                 {
@@ -1413,6 +1515,8 @@ namespace LTSP_Management
                     }
                     GlobalVar.FRZ_last_retrieved_filename = GlobalVar.FRZ_last_save_filename;
                     GlobalVar.FRZ_sVar.bRetrieve_Completed = true;
+
+                    GlobalVar.FRZ_Retrieve_thread_on = false;
                 }
                 else if (loc == "CENTER_LEFT")
                 {
@@ -1466,6 +1570,8 @@ namespace LTSP_Management
                     }
                     GlobalVar.CLZ_last_retrieved_filename = GlobalVar.CLZ_last_save_filename;
                     GlobalVar.CLZ_sVar.bRetrieve_Completed = true;
+
+                    GlobalVar.CLZ_Retrieve_thread_on = false;
                 }
                 else if (loc == "CENTER_RIGHT")
                 {
@@ -1519,6 +1625,7 @@ namespace LTSP_Management
                     }
                     GlobalVar.CRZ_last_retrieved_filename = GlobalVar.CRZ_last_save_filename;
                     GlobalVar.CRZ_sVar.bRetrieve_Completed = true;
+                    GlobalVar.CRZ_Retrieve_thread_on = false;
                 }
 
                 else if (loc == "FRONT_CPS1")
@@ -1573,6 +1680,7 @@ namespace LTSP_Management
                     //}
                     GlobalVar.ZB1_CPS_last_retrieved_filename = GlobalVar.ZB1_CPS_last_save_filename;
                     GlobalVar.ZB1_CPS_sVar.bRetrieve_Completed = true;
+                    GlobalVar.ZB1_CPS_Retrieve_thread_on = false;
                 }
                 else if (loc == "FRONT_CPS2")
                 {
@@ -1626,6 +1734,7 @@ namespace LTSP_Management
                     //}
                     GlobalVar.ZB2_CPS_last_retrieved_filename = GlobalVar.ZB2_CPS_last_save_filename;
                     GlobalVar.ZB2_CPS_sVar.bRetrieve_Completed = true;
+                    GlobalVar.ZB2_CPS_Retrieve_thread_on = false;
                 }
                 else if (loc == "FRONT_CPS3")
                 {
@@ -1679,19 +1788,443 @@ namespace LTSP_Management
                     //}
                     GlobalVar.ZB3_CPS_last_retrieved_filename = GlobalVar.ZB3_CPS_last_save_filename;
                     GlobalVar.ZB3_CPS_sVar.bRetrieve_Completed = true;
+                    GlobalVar.ZB3_CPS_Retrieve_thread_on = false;
                 }
             }
             catch (Exception ex)
             {
                 DebugTextBox.UpdateDebugWindow("Error in retrieval: " + location + " , " + ex.Message);
-                if ((string)location == "FRONT_LEFT") GlobalVar.FLZ_sVar.bRetrieve_Completed = true;
-                else if ((string)location == "FRONT_RIGHT") GlobalVar.FRZ_sVar.bRetrieve_Completed = true;
-                else if ((string)location == "CENTER_LEFT") GlobalVar.CLZ_sVar.bRetrieve_Completed = true;
-                else if ((string)location == "CENTER_RIGHT") GlobalVar.CRZ_sVar.bRetrieve_Completed = true;
-                else if ((string)location == "FRONT_CPS1") GlobalVar.ZB1_CPS_sVar.bRetrieve_Completed = true;
-                else if ((string)location == "FRONT_CPS2") GlobalVar.ZB2_CPS_sVar.bRetrieve_Completed = true;
-                else if ((string)location == "FRONT_CPS3") GlobalVar.ZB3_CPS_sVar.bRetrieve_Completed = true;
+                //if ((string)location == "FRONT_LEFT") { GlobalVar.FLZ_sVar.bRetrieve_Completed = true;  GlobalVar.FLZ_Retrieve_thread_on = false; }
+                //else if ((string)location == "FRONT_RIGHT") {GlobalVar.FRZ_sVar.bRetrieve_Completed = true; GlobalVar.FRZ_Retrieve_thread_on = false; }
+                //else if ((string)location == "CENTER_LEFT") {GlobalVar.CLZ_sVar.bRetrieve_Completed = true; GlobalVar.CLZ_Retrieve_thread_on = false; }
+                //else if ((string)location == "CENTER_RIGHT") {GlobalVar.CRZ_sVar.bRetrieve_Completed = true; GlobalVar.CRZ_Retrieve_thread_on = false; }
+                //else if ((string)location == "FRONT_CPS1") { GlobalVar.ZB1_CPS_sVar.bRetrieve_Completed = true; GlobalVar.ZB1_CPS_Retrieve_thread_on = false; }
+                //else if ((string)location == "FRONT_CPS2") {GlobalVar.ZB2_CPS_sVar.bRetrieve_Completed = true; GlobalVar.ZB2_CPS_Retrieve_thread_on = false; }
+                //else if ((string)location == "FRONT_CPS3") {GlobalVar.ZB3_CPS_sVar.bRetrieve_Completed = true; GlobalVar.ZB3_CPS_Retrieve_thread_on = false; }
 
+            }
+            finally
+            {
+                if ((string)location == "FRONT_LEFT") { GlobalVar.FLZ_sVar.bRetrieve_Completed = true; GlobalVar.FLZ_Retrieve_thread_on = false; }
+                else if ((string)location == "FRONT_RIGHT") { GlobalVar.FRZ_sVar.bRetrieve_Completed = true; GlobalVar.FRZ_Retrieve_thread_on = false; }
+                else if ((string)location == "CENTER_LEFT") { GlobalVar.CLZ_sVar.bRetrieve_Completed = true; GlobalVar.CLZ_Retrieve_thread_on = false; }
+                else if ((string)location == "CENTER_RIGHT") { GlobalVar.CRZ_sVar.bRetrieve_Completed = true; GlobalVar.CRZ_Retrieve_thread_on = false; }
+                else if ((string)location == "FRONT_CPS1") { GlobalVar.ZB1_CPS_sVar.bRetrieve_Completed = true; GlobalVar.ZB1_CPS_Retrieve_thread_on = false; }
+                else if ((string)location == "FRONT_CPS2") { GlobalVar.ZB2_CPS_sVar.bRetrieve_Completed = true; GlobalVar.ZB2_CPS_Retrieve_thread_on = false; }
+                else if ((string)location == "FRONT_CPS3") { GlobalVar.ZB3_CPS_sVar.bRetrieve_Completed = true; GlobalVar.ZB3_CPS_Retrieve_thread_on = false; }
+            }
+        }
+        private static void GetFileHTTP(object location)
+        {
+            try
+            {
+                string loc = (string)location;
+                if (loc == "FRONT_LEFT")
+                {
+                    DebugTextBox.UpdateDebugWindow(loc + " Retrieving file: " + GlobalVar.FLZ_last_save_filename);
+
+                    //Parse AppID here.
+                    var splitData = GlobalVar.FLZ_last_save_filename.Split('/');
+                    if (splitData.Length < 5)
+                    {
+                        DebugTextBox.UpdateDebugWindow(loc + " Error in parsing appID from path: " + GlobalVar.FLZ_last_save_filename);
+                        GlobalVar.FLZ_sVar.bRetrieve_Completed = true;
+                        return;
+                    }
+                    var appID = splitData[4];
+                    DebugTextBox.UpdateDebugWindow(loc + " AppID: " + appID);
+
+                    Directory.CreateDirectory(GlobalVar.FLZ_save_path + "/" + appID);
+
+                    WebClient client = new WebClient();
+                    client.Credentials = new NetworkCredential("ftpuser", "seoho");
+
+                    var targetDirectory = Path.GetDirectoryName(GlobalVar.FLZ_last_save_filename);
+                    var targetFilename = Path.GetFileName(GlobalVar.FLZ_last_save_filename);
+
+                    string[] getFiles = new string[2];
+                    getFiles[0] = targetFilename + ".svo2";
+                    getFiles[1] = targetFilename + ".tar.gz";
+
+                    if (GlobalVar.Enable_Save_Logs && GlobalVar.ENABLE_SAVE_LOG_BIT)
+                    {
+                        foreach (var file in getFiles)
+                        {
+                            DebugTextBox.UpdateDebugWindow(location + " Retreiving from ftp://" + GlobalVar.FLZ_ip.ToString() + "/" + targetDirectory + "/" + file + "  to   " + @"" + GlobalVar.FLZ_save_path + "/" + appID + "/" + file);
+
+                            client.DownloadFile("ftp://" + GlobalVar.FLZ_ip.ToString() + "/" + targetDirectory + "/" + file, @"" + GlobalVar.FLZ_save_path + "/" + appID + "/" + file);
+
+                            //Check if file exists
+                            if (File.Exists(GlobalVar.FLZ_save_path + "/" + appID + "/" + file))
+                            {
+                                DebugTextBox.UpdateDebugWindow(location + " Success in retrieval of " + file);
+                            }
+                            else
+                            {
+                                DebugTextBox.UpdateDebugWindow(location + " Failed in retrieval of " + file);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        DebugTextBox.UpdateDebugWindow(location + " Skipping file retrieval as Enable_Save_Logs is false. No files will be retrieved.");
+                    }
+                    GlobalVar.FLZ_last_retrieved_filename = GlobalVar.FLZ_last_save_filename;
+                    GlobalVar.FLZ_sVar.bRetrieve_Completed = true;
+
+                    GlobalVar.FLZ_Retrieve_thread_on = false;
+
+                }
+                else if (loc == "FRONT_RIGHT")
+                {
+
+                    DebugTextBox.UpdateDebugWindow(loc + " Retrieving file: " + GlobalVar.FRZ_last_save_filename);
+
+                    //Parse AppID here.
+                    var splitData = GlobalVar.FRZ_last_save_filename.Split('/');
+                    if (splitData.Length < 5)
+                    {
+                        DebugTextBox.UpdateDebugWindow(loc + " Error in parsing appID from path: " + GlobalVar.FRZ_last_save_filename);
+                        GlobalVar.FRZ_sVar.bRetrieve_Completed = true;
+                        return;
+                    }
+                    var appID = splitData[4];
+                    DebugTextBox.UpdateDebugWindow(loc + " AppID: " + appID);
+
+                    Directory.CreateDirectory(GlobalVar.FRZ_save_path + "/" + appID);
+
+                    WebClient client = new WebClient();
+                    client.Credentials = new NetworkCredential("ftpuser", "seoho");
+
+                    var targetDirectory = Path.GetDirectoryName(GlobalVar.FRZ_last_save_filename);
+                    var targetFilename = Path.GetFileName(GlobalVar.FRZ_last_save_filename);
+
+                    string[] getFiles = new string[2];
+                    getFiles[0] = targetFilename + ".svo2";
+                    getFiles[1] = targetFilename + ".tar.gz";
+
+                    if (GlobalVar.Enable_Save_Logs && GlobalVar.ENABLE_SAVE_LOG_BIT)
+                    {
+                        foreach (var file in getFiles)
+                        {
+                            DebugTextBox.UpdateDebugWindow(location + " Retreiving from ftp://" + GlobalVar.FRZ_ip.ToString() + "/" + targetDirectory + "/" + file + "  to   " + @"" + GlobalVar.FRZ_save_path + "/" + appID + "/" + file);
+
+                            client.DownloadFile("ftp://" + GlobalVar.FRZ_ip.ToString() + "/" + targetDirectory + "/" + file, @"" + GlobalVar.FRZ_save_path + "/" + appID + "/" + file);
+
+                            //Check if file exists
+                            if (File.Exists(GlobalVar.FRZ_save_path + "/" + appID + "/" + file))
+                            {
+                                DebugTextBox.UpdateDebugWindow(location + " Success in retrieval of " + file);
+                            }
+                            else
+                            {
+                                DebugTextBox.UpdateDebugWindow(location + " Failed in retrieval of " + file);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        DebugTextBox.UpdateDebugWindow(location + " Skipping file retrieval as Enable_Save_Logs is false. No files will be retrieved.");
+                    }
+                    GlobalVar.FRZ_last_retrieved_filename = GlobalVar.FRZ_last_save_filename;
+                    GlobalVar.FRZ_sVar.bRetrieve_Completed = true;
+
+                    GlobalVar.FRZ_Retrieve_thread_on = false;
+                }
+                else if (loc == "CENTER_LEFT")
+                {
+                    DebugTextBox.UpdateDebugWindow(loc + " Retrieving file: " + GlobalVar.CLZ_last_save_filename);
+
+                    //Parse AppID here.
+                    var splitData = GlobalVar.CLZ_last_save_filename.Split('/');
+                    if (splitData.Length < 5)
+                    {
+                        DebugTextBox.UpdateDebugWindow(loc + " Error in parsing appID from path: " + GlobalVar.CLZ_last_save_filename);
+                        GlobalVar.CLZ_sVar.bRetrieve_Completed = true;
+                        return;
+                    }
+                    var appID = splitData[4];
+                    DebugTextBox.UpdateDebugWindow(loc + " AppID: " + appID);
+
+                    Directory.CreateDirectory(GlobalVar.CLZ_save_path + "/" + appID);
+
+                    WebClient client = new WebClient();
+                    client.Credentials = new NetworkCredential("ftpuser", "seoho");
+
+                    var targetDirectory = Path.GetDirectoryName(GlobalVar.CLZ_last_save_filename);
+                    var targetFilename = Path.GetFileName(GlobalVar.CLZ_last_save_filename);
+
+                    string[] getFiles = new string[2];
+                    getFiles[0] = targetFilename + ".svo2";
+                    getFiles[1] = targetFilename + ".tar.gz";
+
+                    if (GlobalVar.Enable_Save_Logs && GlobalVar.ENABLE_SAVE_LOG_BIT)
+                    {
+                        foreach (var file in getFiles)
+                        {
+                            DebugTextBox.UpdateDebugWindow(location + " Retreiving from ftp://" + GlobalVar.CLZ_ip.ToString() + "/" + targetDirectory + "/" + file + "  to   " + @"" + GlobalVar.CLZ_save_path + "/" + appID + "/" + file);
+
+                            client.DownloadFile("ftp://" + GlobalVar.CLZ_ip.ToString() + "/" + targetDirectory + "/" + file, @"" + GlobalVar.CLZ_save_path + "/" + appID + "/" + file);
+
+                            //Check if file exists
+                            if (File.Exists(GlobalVar.CLZ_save_path + "/" + appID + "/" + file))
+                            {
+                                DebugTextBox.UpdateDebugWindow(location + " Success in retrieval of " + file);
+                            }
+                            else
+                            {
+                                DebugTextBox.UpdateDebugWindow(location + " Failed in retrieval of " + file);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        DebugTextBox.UpdateDebugWindow(location + " Skipping file retrieval as Enable_Save_Logs is false. No files will be retrieved.");
+                    }
+                    GlobalVar.CLZ_last_retrieved_filename = GlobalVar.CLZ_last_save_filename;
+                    GlobalVar.CLZ_sVar.bRetrieve_Completed = true;
+
+                    GlobalVar.CLZ_Retrieve_thread_on = false;
+                }
+                else if (loc == "CENTER_RIGHT")
+                {
+                    DebugTextBox.UpdateDebugWindow(loc + " Retrieving file: " + GlobalVar.CRZ_last_save_filename);
+
+                    //Parse AppID here.
+                    var splitData = GlobalVar.CRZ_last_save_filename.Split('/');
+                    if (splitData.Length < 5)
+                    {
+                        DebugTextBox.UpdateDebugWindow(loc + " Error in parsing appID from path: " + GlobalVar.CRZ_last_save_filename);
+                        GlobalVar.CRZ_sVar.bRetrieve_Completed = true;
+                        return;
+                    }
+                    var appID = splitData[4];
+                    DebugTextBox.UpdateDebugWindow(loc + " AppID: " + appID);
+
+                    Directory.CreateDirectory(GlobalVar.CRZ_save_path + "/" + appID);
+
+                    WebClient client = new WebClient();
+                    client.Credentials = new NetworkCredential("ftpuser", "seoho");
+
+                    var targetDirectory = Path.GetDirectoryName(GlobalVar.CRZ_last_save_filename);
+                    var targetFilename = Path.GetFileName(GlobalVar.CRZ_last_save_filename);
+
+                    string[] getFiles = new string[2];
+                    getFiles[0] = targetFilename + ".svo2";
+                    getFiles[1] = targetFilename + ".tar.gz";
+
+                    if (GlobalVar.Enable_Save_Logs && GlobalVar.ENABLE_SAVE_LOG_BIT)
+                    {
+                        foreach (var file in getFiles)
+                        {
+                            DebugTextBox.UpdateDebugWindow(location + " Retreiving from ftp://" + GlobalVar.CRZ_ip.ToString() + "/" + targetDirectory + "/" + file + "  to   " + @"" + GlobalVar.CRZ_save_path + "/" + appID + "/" + file);
+
+                            client.DownloadFile("ftp://" + GlobalVar.CRZ_ip.ToString() + "/" + targetDirectory + "/" + file, @"" + GlobalVar.CRZ_save_path + "/" + appID + "/" + file);
+
+                            //Check if file exists
+                            if (File.Exists(GlobalVar.CRZ_save_path + "/" + appID + "/" + file))
+                            {
+                                DebugTextBox.UpdateDebugWindow(location + " Success in retrieval of " + file);
+                            }
+                            else
+                            {
+                                DebugTextBox.UpdateDebugWindow(location + " Failed in retrieval of " + file);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        DebugTextBox.UpdateDebugWindow(location + " Skipping file retrieval as Enable_Save_Logs is false. No files will be retrieved.");
+                    }
+                    GlobalVar.CRZ_last_retrieved_filename = GlobalVar.CRZ_last_save_filename;
+                    GlobalVar.CRZ_sVar.bRetrieve_Completed = true;
+                    GlobalVar.CRZ_Retrieve_thread_on = false;
+                }
+
+                else if (loc == "FRONT_CPS1")
+                {
+                    DebugTextBox.UpdateDebugWindow(loc + " Retrieving file: " + GlobalVar.ZB1_CPS_last_save_filename);
+
+                    //Parse AppID here.
+                    var splitData = GlobalVar.ZB1_CPS_last_save_filename.Split('/');
+                    if (splitData.Length < 5)
+                    {
+                        DebugTextBox.UpdateDebugWindow(loc + " Error in parsing appID from path: " + GlobalVar.ZB1_CPS_last_save_filename);
+                        GlobalVar.ZB1_CPS_sVar.bRetrieve_Completed = true;
+                        return;
+                    }
+                    var appID = splitData[4];
+                    DebugTextBox.UpdateDebugWindow(loc + " AppID: " + appID);
+
+                    Directory.CreateDirectory(GlobalVar.ZB1_CPS_save_path + "/" + appID);
+
+                    WebClient client = new WebClient();
+                    client.Credentials = new NetworkCredential("ftpuser", "seoho");
+
+                    var targetDirectory = Path.GetDirectoryName(GlobalVar.ZB1_CPS_last_save_filename);
+                    var targetFilename = Path.GetFileName(GlobalVar.ZB1_CPS_last_save_filename);
+
+                    string[] getFiles = new string[1];
+                    getFiles[0] = targetFilename;// + ".svo2";
+                    //getFiles[1] = targetFilename + ".tar.gz";
+
+                    if (true)// (GlobalVar.Enable_Save_Logs && GlobalVar.ENABLE_SAVE_LOG_BIT)
+                    {
+                        foreach (var file in getFiles)
+                        {
+                            DebugTextBox.UpdateDebugWindow(location + " Retreiving from ftp://" + GlobalVar.ZB1_CPS_ip.ToString() + "/" + targetDirectory + "/" + file + "  to   " + @"" + GlobalVar.ZB1_CPS_save_path + "/" + appID + "/" + file);
+
+                            client.DownloadFile("ftp://" + GlobalVar.ZB1_CPS_ip.ToString() + "/" + targetDirectory + "/" + file, @"" + GlobalVar.ZB1_CPS_save_path + "/" + appID + "/" + file);
+
+                            //Check if file exists
+                            if (File.Exists(GlobalVar.ZB1_CPS_save_path + "/" + appID + "/" + file))
+                            {
+                                DebugTextBox.UpdateDebugWindow(location + " Success in retrieval of " + file);
+                            }
+                            else
+                            {
+                                DebugTextBox.UpdateDebugWindow(location + " Failed in retrieval of " + file);
+                            }
+                        }
+                    }
+                    //else
+                    //{
+                    //    DebugTextBox.UpdateDebugWindow(location + " Skipping file retrieval as Enable_Save_Logs is false. No files will be retrieved.");
+                    //}
+                    GlobalVar.ZB1_CPS_last_retrieved_filename = GlobalVar.ZB1_CPS_last_save_filename;
+                    GlobalVar.ZB1_CPS_sVar.bRetrieve_Completed = true;
+                    GlobalVar.ZB1_CPS_Retrieve_thread_on = false;
+                }
+                else if (loc == "FRONT_CPS2")
+                {
+                    DebugTextBox.UpdateDebugWindow(loc + " Retrieving file: " + GlobalVar.ZB2_CPS_last_save_filename);
+
+                    //Parse AppID here.
+                    var splitData = GlobalVar.ZB2_CPS_last_save_filename.Split('/');
+                    if (splitData.Length < 5)
+                    {
+                        DebugTextBox.UpdateDebugWindow(loc + " Error in parsing appID from path: " + GlobalVar.ZB2_CPS_last_save_filename);
+                        GlobalVar.ZB2_CPS_sVar.bRetrieve_Completed = true;
+                        return;
+                    }
+                    var appID = splitData[4];
+                    DebugTextBox.UpdateDebugWindow(loc + " AppID: " + appID);
+
+                    Directory.CreateDirectory(GlobalVar.ZB2_CPS_save_path + "/" + appID);
+
+                    WebClient client = new WebClient();
+                    client.Credentials = new NetworkCredential("ftpuser", "seoho");
+
+                    var targetDirectory = Path.GetDirectoryName(GlobalVar.ZB2_CPS_last_save_filename);
+                    var targetFilename = Path.GetFileName(GlobalVar.ZB2_CPS_last_save_filename);
+
+                    string[] getFiles = new string[1];
+                    getFiles[0] = targetFilename;// + ".svo2";
+                    //getFiles[1] = targetFilename + ".tar.gz";
+
+                    if (true)//(GlobalVar.Enable_Save_Logs && GlobalVar.ENABLE_SAVE_LOG_BIT)
+                    {
+                        foreach (var file in getFiles)
+                        {
+                            DebugTextBox.UpdateDebugWindow(location + " Retreiving from ftp://" + GlobalVar.ZB2_CPS_ip.ToString() + "/" + targetDirectory + "/" + file + "  to   " + @"" + GlobalVar.ZB2_CPS_save_path + "/" + appID + "/" + file);
+
+                            client.DownloadFile("ftp://" + GlobalVar.ZB2_CPS_ip.ToString() + "/" + targetDirectory + "/" + file, @"" + GlobalVar.ZB2_CPS_save_path + "/" + appID + "/" + file);
+
+                            //Check if file exists
+                            if (File.Exists(GlobalVar.ZB2_CPS_save_path + "/" + appID + "/" + file))
+                            {
+                                DebugTextBox.UpdateDebugWindow(location + " Success in retrieval of " + file);
+                            }
+                            else
+                            {
+                                DebugTextBox.UpdateDebugWindow(location + " Failed in retrieval of " + file);
+                            }
+                        }
+                    }
+                    //else
+                    //{
+                    //    DebugTextBox.UpdateDebugWindow(location + " Skipping file retrieval as Enable_Save_Logs is false. No files will be retrieved.");
+                    //}
+                    GlobalVar.ZB2_CPS_last_retrieved_filename = GlobalVar.ZB2_CPS_last_save_filename;
+                    GlobalVar.ZB2_CPS_sVar.bRetrieve_Completed = true;
+                    GlobalVar.ZB2_CPS_Retrieve_thread_on = false;
+                }
+                else if (loc == "FRONT_CPS3")
+                {
+                    DebugTextBox.UpdateDebugWindow(loc + " Retrieving file: " + GlobalVar.ZB3_CPS_last_save_filename);
+
+                    //Parse AppID here.
+                    var splitData = GlobalVar.ZB3_CPS_last_save_filename.Split('/');
+                    if (splitData.Length < 5)
+                    {
+                        DebugTextBox.UpdateDebugWindow(loc + " Error in parsing appID from path: " + GlobalVar.ZB3_CPS_last_save_filename);
+                        GlobalVar.ZB3_CPS_sVar.bRetrieve_Completed = true;
+                        return;
+                    }
+                    var appID = splitData[4];
+                    DebugTextBox.UpdateDebugWindow(loc + " AppID: " + appID);
+
+                    Directory.CreateDirectory(GlobalVar.ZB3_CPS_save_path + "/" + appID);
+
+                    WebClient client = new WebClient();
+                    client.Credentials = new NetworkCredential("ftpuser", "seoho");
+
+                    var targetDirectory = Path.GetDirectoryName(GlobalVar.ZB3_CPS_last_save_filename);
+                    var targetFilename = Path.GetFileName(GlobalVar.ZB3_CPS_last_save_filename);
+
+                    string[] getFiles = new string[1];
+                    getFiles[0] = targetFilename;// + ".svo2";
+                    //getFiles[1] = targetFilename + ".tar.gz";
+
+                    if (true) // (GlobalVar.Enable_Save_Logs) && GlobalVar.ENABLE_SAVE_LOG_BIT)
+                    {
+                        foreach (var file in getFiles)
+                        {
+                            DebugTextBox.UpdateDebugWindow(location + " Retreiving from ftp://" + GlobalVar.ZB3_CPS_ip.ToString() + "/" + targetDirectory + "/" + file + "  to   " + @"" + GlobalVar.ZB3_CPS_save_path + "/" + appID + "/" + file);
+
+                            client.DownloadFile("ftp://" + GlobalVar.ZB3_CPS_ip.ToString() + "/" + targetDirectory + "/" + file, @"" + GlobalVar.ZB3_CPS_save_path + "/" + appID + "/" + file);
+
+                            //Check if file exists
+                            if (File.Exists(GlobalVar.ZB3_CPS_save_path + "/" + appID + "/" + file))
+                            {
+                                DebugTextBox.UpdateDebugWindow(location + " Success in retrieval of " + file);
+                            }
+                            else
+                            {
+                                DebugTextBox.UpdateDebugWindow(location + " Failed in retrieval of " + file);
+                            }
+                        }
+                    }
+                    //else
+                    //{
+                    //    DebugTextBox.UpdateDebugWindow(location + " Skipping file retrieval as Enable_Save_Logs is false. No files will be retrieved.");
+                    //}
+                    GlobalVar.ZB3_CPS_last_retrieved_filename = GlobalVar.ZB3_CPS_last_save_filename;
+                    GlobalVar.ZB3_CPS_sVar.bRetrieve_Completed = true;
+                    GlobalVar.ZB3_CPS_Retrieve_thread_on = false;
+                }
+            }
+            catch (Exception ex)
+            {
+                DebugTextBox.UpdateDebugWindow("Error in retrieval: " + location + " , " + ex.Message);
+                //if ((string)location == "FRONT_LEFT") { GlobalVar.FLZ_sVar.bRetrieve_Completed = true;  GlobalVar.FLZ_Retrieve_thread_on = false; }
+                //else if ((string)location == "FRONT_RIGHT") {GlobalVar.FRZ_sVar.bRetrieve_Completed = true; GlobalVar.FRZ_Retrieve_thread_on = false; }
+                //else if ((string)location == "CENTER_LEFT") {GlobalVar.CLZ_sVar.bRetrieve_Completed = true; GlobalVar.CLZ_Retrieve_thread_on = false; }
+                //else if ((string)location == "CENTER_RIGHT") {GlobalVar.CRZ_sVar.bRetrieve_Completed = true; GlobalVar.CRZ_Retrieve_thread_on = false; }
+                //else if ((string)location == "FRONT_CPS1") { GlobalVar.ZB1_CPS_sVar.bRetrieve_Completed = true; GlobalVar.ZB1_CPS_Retrieve_thread_on = false; }
+                //else if ((string)location == "FRONT_CPS2") {GlobalVar.ZB2_CPS_sVar.bRetrieve_Completed = true; GlobalVar.ZB2_CPS_Retrieve_thread_on = false; }
+                //else if ((string)location == "FRONT_CPS3") {GlobalVar.ZB3_CPS_sVar.bRetrieve_Completed = true; GlobalVar.ZB3_CPS_Retrieve_thread_on = false; }
+
+            }
+            finally
+            {
+                if ((string)location == "FRONT_LEFT") { GlobalVar.FLZ_sVar.bRetrieve_Completed = true; GlobalVar.FLZ_Retrieve_thread_on = false; }
+                else if ((string)location == "FRONT_RIGHT") { GlobalVar.FRZ_sVar.bRetrieve_Completed = true; GlobalVar.FRZ_Retrieve_thread_on = false; }
+                else if ((string)location == "CENTER_LEFT") { GlobalVar.CLZ_sVar.bRetrieve_Completed = true; GlobalVar.CLZ_Retrieve_thread_on = false; }
+                else if ((string)location == "CENTER_RIGHT") { GlobalVar.CRZ_sVar.bRetrieve_Completed = true; GlobalVar.CRZ_Retrieve_thread_on = false; }
+                else if ((string)location == "FRONT_CPS1") { GlobalVar.ZB1_CPS_sVar.bRetrieve_Completed = true; GlobalVar.ZB1_CPS_Retrieve_thread_on = false; }
+                else if ((string)location == "FRONT_CPS2") { GlobalVar.ZB2_CPS_sVar.bRetrieve_Completed = true; GlobalVar.ZB2_CPS_Retrieve_thread_on = false; }
+                else if ((string)location == "FRONT_CPS3") { GlobalVar.ZB3_CPS_sVar.bRetrieve_Completed = true; GlobalVar.ZB3_CPS_Retrieve_thread_on = false; }
             }
         }
 
@@ -2805,7 +3338,7 @@ namespace LTSP_Management
         {
             try
             {
-                if (GlobalVar.Reconnection_Delay.AddSeconds(3) < DateTime.Now)
+                if (GlobalVar.Reconnection_Delay.AddSeconds(5) < DateTime.Now)
                 {
 
                     if (GlobalVar.FLZ_Enable && GlobalVar.FLZ_ip != null) FLZ_ConnectionCheck();
@@ -2819,7 +3352,11 @@ namespace LTSP_Management
                     if (GlobalVar.CLODS_Enable) CLODS_ConnectionCheck();
 
                     //for now disabled.
-                    if (GlobalVar.CPS_Enable) CPS_ConnectionCheck();
+                    if (GlobalVar.CPS_Enable)
+                    {
+                        CPS_ConnectionCheck();
+                        GlobalVar.CPS_worker.EnsureRunning();
+                    }
 
                     if (GlobalVar.ZB1_CPS_Enable && GlobalVar.ZB1_CPS_ip != null) ZB1_CPS_ConnectionCheck();
                     if (GlobalVar.ZB2_CPS_Enable && GlobalVar.ZB2_CPS_ip != null) ZB2_CPS_ConnectionCheck();
@@ -2841,7 +3378,7 @@ namespace LTSP_Management
                     }
                 }
 
-                if (LaneStatusUpdate_Interval.AddMilliseconds(200) < DateTime.Now)
+                if (LaneStatusUpdate_Interval.AddMilliseconds(500) < DateTime.Now)
                 {
                     //Update Lane Status
                     LaneStatusUpdate();
@@ -3307,10 +3844,12 @@ namespace LTSP_Management
                 IOItem RLT_Enable_Process_re = IOItems.IsRisingEdge(IOList, "Re_RLT_Enable_Process");
                 if (RLT_Enable_Process_re != null)
                 {
+                    if (GlobalVar.RLT_Enable) GlobalVar.RLT_worker.EnsureRunning();
+
                     DebugTextBox.UpdateDebugWindow("RLT Process Enabled!");
                     //GlobalVar.RLT_sVar.bEnableLogging = true;
 
-                    if (GlobalVar.CLODS_Enable) GlobalVar.CLODS_sVar.bEnableProcess = true;
+                    //if (GlobalVar.CLODS_Enable) GlobalVar.CLODS_sVar.bEnableProcess = true;
 
                     //if (GlobalVar.Enable_Tmini_Restart) start_tmini(true);
                 }
@@ -3325,10 +3864,10 @@ namespace LTSP_Management
                         GlobalVar.lane_status[GlobalVar.LaneNum - 1].bJob_Performed = true;
                     }
 
-                    if (GlobalVar.CLODS_Enable)
-                    {
-                        if (GlobalVar.RRT_sVar.bEnableProcess == false) { GlobalVar.CLODS_sVar.bEnableProcess = false; DebugTextBox.UpdateDebugWindow("CLODS Process Disabled!"); }
-                    }
+                    //if (GlobalVar.CLODS_Enable)
+                    //{
+                    //    if (GlobalVar.RRT_sVar.bEnableProcess == false) { GlobalVar.CLODS_sVar.bEnableProcess = false; DebugTextBox.UpdateDebugWindow("CLODS Process Disabled!"); }
+                    //}
 
                     GlobalVar.RLT_sVar = default;
                     GlobalVar.RLT_sVar.location = "REAR_LEFT";
@@ -3348,17 +3887,19 @@ namespace LTSP_Management
                 IOItem RRT_Enable_Process_re = IOItems.IsRisingEdge(IOList, "Re_RRT_Enable_Process");
                 if (RRT_Enable_Process_re != null)
                 {
+                    if (GlobalVar.RRT_Enable) GlobalVar.RRT_worker.EnsureRunning();
+
                     DebugTextBox.UpdateDebugWindow("RRT Process Enabled!");
-                    if (GlobalVar.CLODS_Enable) GlobalVar.CLODS_sVar.bEnableProcess = true;
-                    if (GlobalVar.Enable_Tmini_Restart) start_tmini(false);
+                    //if (GlobalVar.CLODS_Enable) GlobalVar.CLODS_sVar.bEnableProcess = true;
+                    //if (GlobalVar.Enable_Tmini_Restart) start_tmini(false);
                 }
                 IOItem RRT_Enable_Process_fe = IOItems.IsFallingEdge(IOList, "Re_RRT_Enable_Process");
                 if (RRT_Enable_Process_fe != null)
                 {
-                    if (GlobalVar.CLODS_Enable)
-                    {
-                        if (GlobalVar.RLT_sVar.bEnableProcess == false) { GlobalVar.CLODS_sVar.bEnableProcess = false; DebugTextBox.UpdateDebugWindow("CLODS Process Disabled!"); }
-                    }
+                    //if (GlobalVar.CLODS_Enable)
+                    //{
+                    //    if (GlobalVar.RLT_sVar.bEnableProcess == false) { GlobalVar.CLODS_sVar.bEnableProcess = false; DebugTextBox.UpdateDebugWindow("CLODS Process Disabled!"); }
+                    //}
 
                     GlobalVar.RRT_sVar = default;
                     GlobalVar.RRT_sVar.location = "REAR_RIGHT";
@@ -4045,6 +4586,24 @@ namespace LTSP_Management
 
         private void Form1_FormClosing(object sender, FormClosingEventArgs e)
         {
+            if (GlobalVar.RLT_Enable && GlobalVar.RLT_worker != null)
+            {
+                GlobalVar.RLT_worker.Dispose();
+                GlobalVar.RLT_worker = null;
+            }
+
+            if (GlobalVar.RRT_Enable && GlobalVar.RRT_worker != null)
+            {
+                GlobalVar.RRT_worker.Dispose();
+                GlobalVar.RRT_worker = null;
+            }
+
+            if (GlobalVar.CPS_Enable && GlobalVar.CPS_worker != null)
+            {
+                GlobalVar.CPS_worker.Dispose();
+                GlobalVar.CPS_worker = null;
+            }
+
             DebugTextBox.Shutdown();
         }
 
