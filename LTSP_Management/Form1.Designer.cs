@@ -86,6 +86,8 @@ namespace LTSP_Management
             this.rbLane1_CPS_Done = new System.Windows.Forms.CheckBox();
             this.rbLane1_CPS_Running = new System.Windows.Forms.CheckBox();
             this.rbLane1_Occupied = new System.Windows.Forms.CheckBox();
+            this.lblBlockNum = new System.Windows.Forms.Label();
+            this.lblThreadCount = new System.Windows.Forms.Label();
             this.menuStrip1.SuspendLayout();
             this.tabControl.SuspendLayout();
             this.tabIOList.SuspendLayout();
@@ -686,11 +688,31 @@ namespace LTSP_Management
             this.rbLane1_Occupied.Text = "Occupied";
             this.rbLane1_Occupied.UseVisualStyleBackColor = true;
             // 
+            // lblBlockNum
+            // 
+            this.lblBlockNum.AutoSize = true;
+            this.lblBlockNum.Location = new System.Drawing.Point(811, 469);
+            this.lblBlockNum.Name = "lblBlockNum";
+            this.lblBlockNum.Size = new System.Drawing.Size(38, 12);
+            this.lblBlockNum.TabIndex = 14;
+            this.lblBlockNum.Text = "label4";
+            // 
+            // lblThreadCount
+            // 
+            this.lblThreadCount.AutoSize = true;
+            this.lblThreadCount.Location = new System.Drawing.Point(1138, 469);
+            this.lblThreadCount.Name = "lblThreadCount";
+            this.lblThreadCount.Size = new System.Drawing.Size(38, 12);
+            this.lblThreadCount.TabIndex = 15;
+            this.lblThreadCount.Text = "label4";
+            // 
             // Form1
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 12F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(1212, 489);
+            this.Controls.Add(this.lblThreadCount);
+            this.Controls.Add(this.lblBlockNum);
             this.Controls.Add(this.groupBox1);
             this.Controls.Add(this.lbl_Current_Time);
             this.Controls.Add(this.tabControl);
@@ -699,7 +721,9 @@ namespace LTSP_Management
             this.Name = "Form1";
             this.Text = "LTSP_Management";
             this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.Form1_FormClosing);
+            this.FormClosed += new System.Windows.Forms.FormClosedEventHandler(this.Form1_FormClosed);
             this.Load += new System.EventHandler(this.Form1_Load);
+            this.ControlRemoved += new System.Windows.Forms.ControlEventHandler(this.Form1_ControlRemoved);
             this.menuStrip1.ResumeLayout(false);
             this.menuStrip1.PerformLayout();
             this.tabControl.ResumeLayout(false);
@@ -784,6 +808,8 @@ namespace LTSP_Management
         private System.Windows.Forms.TextBox txtZB_CPS1;
         private System.Windows.Forms.Label label1;
         private System.Windows.Forms.Button btnNginxDownload;
+        private System.Windows.Forms.Label lblBlockNum;
+        private System.Windows.Forms.Label lblThreadCount;
     }
 }
 

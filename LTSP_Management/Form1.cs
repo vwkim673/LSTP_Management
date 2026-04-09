@@ -531,6 +531,11 @@ namespace LTSP_Management
             if (GlobalVar.CPS_Lane_Reset[4]) SetBit(ref sendData[6], 4);
             if (GlobalVar.CPS_Lane_Reset[5]) SetBit(ref sendData[6], 5);
 
+            //short Block num from 7, 8
+            var temp_bytes78 = FromShortToByte(GlobalVar.BlockNum);
+            Array.Copy(temp_bytes78, 0, sendData, 7, 2);
+
+
             return sendData;
         }
         private void ParseCommand_CPS(byte[] recvData)
@@ -837,6 +842,10 @@ namespace LTSP_Management
             //short lane num from 20, 21
             var temp_bytes2021 = FromShortToByte(GlobalVar.LaneNum);
             Array.Copy(temp_bytes2021, 0, sendData, 20, 2);
+
+            //short Block num from 22, 23
+            var temp_bytes2223 = FromShortToByte(GlobalVar.BlockNum);
+            Array.Copy(temp_bytes2223, 0, sendData, 22, 2);
             
             return sendData;
 
@@ -947,6 +956,7 @@ namespace LTSP_Management
                                (recvData[StartIndex+3]);
 
                 refCommVar.devOut_x = intValue;// BitConverter.ToInt32(recvData, StartIndex);
+
 
                 if (refCommVar.devOut_x != -10000)
                 {
@@ -1221,6 +1231,7 @@ namespace LTSP_Management
             //2025.03.14
             bool tempD = GetBit(byte2, 7);
             //On rising Edge.
+            /*
             if (tempD != refCommVar.bRetrieve_Data_Ready && tempD == true)
             {
                 if (((!refCommVar.bEnabledLogging && !refCommVar.bEnabledProcess) || (refCommVar.bEnableOccupancyCheck_Left || refCommVar.bEnableOccupancyCheck_Right)) && !refCommVar.bRetrieve_Completed)
@@ -1337,50 +1348,22 @@ namespace LTSP_Management
                             DebugTextBox.UpdateDebugWindow("Filename update has not been made!");
                         }
                     }
-
-                    /*
-                    else if (refCommVar.location == "FRONT_RIGHT")
-                    {
-                        if (GlobalVar.FRZ_last_retrieved_filename != GlobalVar.FRZ_last_save_filename)
-                        {
-                            //retrieve in separate thread?
-                            Thread retrieveDataThread = new Thread(GetFileSCP);
-                            retrieveDataThread.Start("FRONT_RIGHT");
-                        }
-                        else
-                        {
-                            DebugTextBox.UpdateDebugWindow("Filename update has not been made!");
-                        }
-                    }
-                    else if (refCommVar.location == "CENTER_LEFT")
-                    {
-                        if (GlobalVar.CLZ_last_retrieved_filename != GlobalVar.CLZ_last_save_filename)
-                        {
-                            //retrieve in separate thread?
-                            Thread retrieveDataThread = new Thread(GetFileSCP);
-                            retrieveDataThread.Start("CENTER_LEFT");
-                        }
-                        else
-                        {
-                            DebugTextBox.UpdateDebugWindow("Filename update has not been made!");
-                        }
-                    }
-                    else if (refCommVar.location == "CENTER_RIGHT")
-                    {
-                        if (GlobalVar.CRZ_last_retrieved_filename != GlobalVar.CRZ_last_save_filename)
-                        {
-                            //retrieve in separate thread?
-                            Thread retrieveDataThread = new Thread(GetFileSCP);
-                            retrieveDataThread.Start("CENTER_RIGHT");
-                        }
-                        else
-                        {
-                            DebugTextBox.UpdateDebugWindow("Filename update has not been made!");
-                        }
-                    }
-                    */
                 }
             }
+            */
+
+            // Rising edge
+            if (tempD != refCommVar.bRetrieve_Data_Ready && tempD)
+            {
+                if (((!refCommVar.bEnabledLogging && !refCommVar.bEnabledProcess) ||
+                     (refCommVar.bEnableOccupancyCheck_Left || refCommVar.bEnableOccupancyCheck_Right)) &&
+                     !refCommVar.bRetrieve_Completed)
+                {
+                    DebugTextBox.UpdateDebugWindow("Retrieve Data Requested on " + refCommVar.location);
+                    RetrieveManager.TryStartRetrieve(refCommVar.location);
+                }
+            }
+
             else if (tempD != refCommVar.bRetrieve_Data_Ready && tempD == false)
             {
 
@@ -1389,10 +1372,6 @@ namespace LTSP_Management
                     //falling edge.
                     if (refCommVar.bEnableOccupancyCheck_Left || refCommVar.bEnableOccupancyCheck_Right)
                     {
-                        //reset retrieve completed flag.
-                        //if (refCommVar.bOccupied_Left) refCommVar.bEnableOccupancyCheck_Left = false;
-                        //if (refCommVar.bOccupied_Right) refCommVar.bEnableOccupancyCheck_Right = false;
-
                         refCommVar.bRetrieve_Completed = false;
                         DebugTextBox.UpdateDebugWindow("Retrieve Data Reset on " + refCommVar.location);
                     }
@@ -3131,6 +3110,8 @@ namespace LTSP_Management
                 {
 
                     lbl_Current_Time.Text = DateTime.Now.ToString(formatString2);
+                    lblBlockNum.Text = "Block: " + GlobalVar.BlockNum.ToString();
+                    lblThreadCount.Text = "Threads: " + Process.GetCurrentProcess().Threads.Count.ToString();
 
                     if (tabControl.SelectedTab == tabIOList)
                     {
@@ -3249,6 +3230,8 @@ namespace LTSP_Management
                 {
                     txtZB_CPS3.Text = temp_val3;
                 }
+
+
 
             }
             catch (Exception ex)
@@ -4620,6 +4603,16 @@ namespace LTSP_Management
                 MessageBox.Show("실패! 젯슨 설정이나 네트워크를 확인하세요.");
 
             btnNginxDownload.Enabled = true;
+        }
+
+        private void Form1_ControlRemoved(object sender, ControlEventArgs e)
+        {
+
+        }
+
+        private void Form1_FormClosed(object sender, FormClosedEventArgs e)
+        {
+            Debug.WriteLine("Form Closed");
         }
     }
 }
