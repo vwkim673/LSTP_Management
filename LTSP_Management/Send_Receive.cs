@@ -206,59 +206,98 @@ namespace LTSP_Management
         public bool FLZ_bInitSck = false;
         public bool FLZ_Connected = false;
 
+        private DateTime FLZ_LastConnectAttempt = DateTime.MinValue;
+        private int FLZ_ReconnectFailCount = 0;
+
         public ILKTechnologies_PLC.AsyncSocket FRZ_Client;
         public bool FRZ_bSetupSck = false;
         public bool FRZ_bInitSck = false;
         public bool FRZ_Connected = false;
+
+        private DateTime FRZ_LastConnectAttempt = DateTime.MinValue;
+        private int FRZ_ReconnectFailCount = 0;
 
         public ILKTechnologies_PLC.AsyncSocket CLZ_Client;
         public bool CLZ_bSetupSck = false;
         public bool CLZ_bInitSck = false;
         public bool CLZ_Connected = false;
 
+        private DateTime CLZ_LastConnectAttempt = DateTime.MinValue;
+        private int CLZ_ReconnectFailCount = 0;
+
         public ILKTechnologies_PLC.AsyncSocket CRZ_Client;
         public bool CRZ_bSetupSck = false;
         public bool CRZ_bInitSck = false;
         public bool CRZ_Connected = false;
+
+        private DateTime CRZ_LastConnectAttempt = DateTime.MinValue;
+        private int CRZ_ReconnectFailCount = 0;
 
         public ILKTechnologies_PLC.AsyncSocket RLT_Client;
         public bool RLT_bSetupSck = false;
         public bool RLT_bInitSck = false;
         public bool RLT_Connected = false;
 
+        private DateTime RLT_LastConnectAttempt = DateTime.MinValue;
+        private int RLT_ReconnectFailCount = 0;
+
         public ILKTechnologies_PLC.AsyncSocket RRT_Client;
         public bool RRT_bSetupSck = false;
         public bool RRT_bInitSck = false;
         public bool RRT_Connected = false;
 
-        public ILKTechnologies_PLC.AsyncSocket CLODS_Client;
-        public bool CLODS_bSetupSck = false;
-        public bool CLODS_bInitSck = false;
-        public bool CLODS_Connected = false;
+        private DateTime RRT_LastConnectAttempt = DateTime.MinValue;
+        private int RRT_ReconnectFailCount = 0;
 
         public ILKTechnologies_PLC.AsyncSocket CPS_Client;
         public bool CPS_bSetupSck = false;
         public bool CPS_bInitSck = false;
         public bool CPS_Connected = false;
 
+        private DateTime CPS_LastConnectAttempt = DateTime.MinValue;
+        private int CPS_ReconnectFailCount = 0;
+
         public ILKTechnologies_PLC.AsyncSocket ZB1_CPS_Client;
         public bool ZB1_CPS_bSetupSck = false;
         public bool ZB1_CPS_bInitSck = false;
         public bool ZB1_CPS_Connected = false;
+
+        private DateTime ZB1_CPS_LastConnectAttempt = DateTime.MinValue;
+        private int ZB1_CPS_ReconnectFailCount = 0;
 
         public ILKTechnologies_PLC.AsyncSocket ZB2_CPS_Client;
         public bool ZB2_CPS_bSetupSck = false;
         public bool ZB2_CPS_bInitSck = false;
         public bool ZB2_CPS_Connected = false;
 
+        private DateTime ZB2_CPS_LastConnectAttempt = DateTime.MinValue;
+        private int ZB2_CPS_ReconnectFailCount = 0;
+
         public ILKTechnologies_PLC.AsyncSocket ZB3_CPS_Client;
         public bool ZB3_CPS_bSetupSck = false;
         public bool ZB3_CPS_bInitSck = false;
         public bool ZB3_CPS_Connected = false;
 
+        private DateTime ZB3_CPS_LastConnectAttempt = DateTime.MinValue;
+        private int ZB3_CPS_ReconnectFailCount = 0;
 
         #region Front Left - ZedX Socket Connection
+        private void SafeResetFLZ()
+        {
+            if (FLZ_Client == null) return;
+            DebugTextBox.UpdateDebugWindow("[FLZ] Socket Resetting!");
+            try
+            {
+                FLZ_Client.Reset();
+            }
+            catch { }
 
+            FLZ_Connected = false;
+            FLZ_bInitSck = false;
+            FLZ_bInitSend = false;
+
+            GlobalVar.FLZ_LastCommand = "INIT";
+        }
         public bool FLZ_bInitSend = false;
         public void FLZ_ConnectionCheck()
         {
@@ -291,38 +330,42 @@ namespace LTSP_Management
                 #endregion
                 #region Connection Check
 
-                if (!FLZ_Client.Connected)
+                // --- 연결 상태 ---
+                if (!FLZ_Client.Connected && !FLZ_Client.Connecting)
                 {
-                    if (FLZ_Client.Connecting)
+                    int delaySec = Math.Min(10, 3 + FLZ_ReconnectFailCount * 2);
+
+                    if (FLZ_LastConnectAttempt.AddSeconds(delaySec) > DateTime.Now)
+                        return;
+
+                    FLZ_LastConnectAttempt = DateTime.Now;
+                    SafeResetFLZ();
+
+                    try
                     {
+                        DebugTextBox.UpdateDebugWindow(
+                            $"FLZ reconnect attempt ({FLZ_ReconnectFailCount})");
+
+                        FLZ_Client.Connect(GlobalVar.FLZ_ipEndPoint);
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        try
-                        {
-                            DebugTextBox.UpdateDebugWindow("FLZ Connecting to: " + GlobalVar.FLZ_ip.ToString() + " , " + GlobalVar.FLZ_port.ToString());
-                            FLZ_Client.Connect(GlobalVar.FLZ_ipEndPoint);
-                        }
-                        catch (Exception ex)
-                        {
-                            DebugTextBox.UpdateDebugWindow("FLZ Socket Connecting Error : " + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                            FLZ_bInitSck = false;
-                            FLZ_Client.Reset();
-                        }
+                        FLZ_ReconnectFailCount++;
+                        DebugTextBox.UpdateDebugWindow("FLZ Connect Error: " + ex.Message);
                     }
                 }
-                else
+                else if (FLZ_Client.Connected)
                 {
+                    FLZ_ReconnectFailCount = 0;
+
                     if (!FLZ_bInitSend)
                     {
                         var data = new byte[GlobalVar.FLZ_SENDLEN];
                         data[18] = 12;
                         data[19] = 13;
                         data[20] = 14;
-                        
-                        FLZ_DataSend(MakeCommand(data, ref (GlobalVar.FLZ_sVar)));
 
-                        DebugTextBox.UpdateDebugWindow("FLZ Initial Socket send done");
+                        FLZ_DataSend(MakeCommand(data, ref GlobalVar.FLZ_sVar));
                         FLZ_bInitSend = true;
                     }
                 }
@@ -337,62 +380,21 @@ namespace LTSP_Management
         {
             try
             {
-                //if (InvokeRequired)
-                //{
-                //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnDisconnectEvent(FLZ_OnDisconnect), this);
-                //    return;
-                //}
+                //SafeResetFLZ();
+                GlobalVar.FRZ_sVar = default;
+                GlobalVar.FRZ_sVar.location = "FRONT_LEFT";
                 DebugTextBox.UpdateDebugWindow("FLZ_OnDisconnect !");
-                //20211022 HSK
-                //bSetupsck = false;
-                FLZ_Connected = false;
-                FLZ_Client.Reset();
-
-                FLZ_bInitSck = false;
-                FLZ_bInitSend = false;
-
-                GlobalVar.FLZ_LastCommand = "INIT";
-                GlobalVar.FLZ_sVar = default;
-                GlobalVar.FLZ_sVar.location = "FRONT_LEFT";
-                //GlobalVar.FLZ_sVar.Reset();
             }
             catch (Exception ex)
             {
                 DebugTextBox.UpdateDebugWindow("FLZ OnDisconnect Exception:" + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                FLZ_Connected = false;
-                FLZ_Client.Reset();
-
-                FLZ_bInitSck = false;
-                FLZ_bInitSend = false;
-
-                GlobalVar.FLZ_LastCommand = "INIT";
-                GlobalVar.FLZ_sVar = default;
-                GlobalVar.FLZ_sVar.location = "FRONT_LEFT";
-                //GlobalVar.FLZ_sVar.Reset();
+                //여기는 비정상 Disconnect? 연결시도 실패도 여기에 해당.
             }
         }
         void FLZ_OnException(AsyncSocket sender, Exception Ex)
         {
-            //if (InvokeRequired)
-            //{
-            //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnExceptionEvent(FLZ_OnException), Ex);
-            //    return;
-            //}
-            if (FLZ_Client != null)
-                FLZ_Client.Reset();
-
-            FLZ_Connected = false;
-            //CR_Client.Reset();
-
-            FLZ_bInitSck = false;
-            FLZ_bSetupSck = false;
-            FLZ_bInitSend = false;
-
-            GlobalVar.FLZ_LastCommand = "INIT";
-
-            DebugTextBox.UpdateDebugWindow("FLZ INIT reset in exception");
-
-            DebugTextBox.UpdateDebugWindow("FLZ OnDisconnect Exception:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
+            //SafeResetFLZ();
+            DebugTextBox.UpdateDebugWindow("FLZ OnException:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
         }
         void FLZ_SendComplete(AsyncSocket sender) { }
         void FLZ_OnConnect(AsyncSocket sender)
@@ -404,14 +406,8 @@ namespace LTSP_Management
         {
             try
             {
-                //if (InvokeRequired)
-                //{
-                //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnSendCompleteEvent(FLZ_OnTimeout), this);
-                //    return;
-                //}
-
-                FLZ_Client.Reset();
                 DebugTextBox.UpdateDebugWindow("FLZ Socket Timeout Fault!");
+                SafeResetFLZ();
             }
             catch (Exception ex)
             {
@@ -490,7 +486,22 @@ namespace LTSP_Management
         #endregion
 
         #region Front Right - ZedX Socket Connection
+        private void SafeResetFRZ()
+        {
+            if (FRZ_Client == null) return;
+            DebugTextBox.UpdateDebugWindow("[FRZ] Socket Resetting!");
+            try
+            {
+                FRZ_Client.Reset();
+            }
+            catch { }
 
+            FRZ_Connected = false;
+            FRZ_bInitSck = false;
+            FRZ_bInitSend = false;
+
+            GlobalVar.FRZ_LastCommand = "INIT";
+        }
         public bool FRZ_bInitSend = false;
         public void FRZ_ConnectionCheck()
         {
@@ -523,28 +534,33 @@ namespace LTSP_Management
                 #endregion
                 #region Connection Check
 
-                if (!FRZ_Client.Connected)
+                if (!FRZ_Client.Connected && !FRZ_Client.Connecting)
                 {
-                    if (FRZ_Client.Connecting)
+                    int delaySec = Math.Min(10, 3 + FRZ_ReconnectFailCount * 2);
+
+                    if (FRZ_LastConnectAttempt.AddSeconds(delaySec) > DateTime.Now)
+                        return;
+
+                    FRZ_LastConnectAttempt = DateTime.Now;
+                    SafeResetFRZ();
+                    try
                     {
+                        DebugTextBox.UpdateDebugWindow(
+                            $"FRZ reconnect attempt ({FRZ_ReconnectFailCount})");
+
+                        FRZ_Client.Connect(GlobalVar.FRZ_ipEndPoint);
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        try
-                        {
-                            DebugTextBox.UpdateDebugWindow("FRZ Connecting to: " + GlobalVar.FRZ_ip.ToString() + " , " + GlobalVar.FRZ_port.ToString());
-                            FRZ_Client.Connect(GlobalVar.FRZ_ipEndPoint);
-                        }
-                        catch (Exception ex)
-                        {
-                            DebugTextBox.UpdateDebugWindow("FRZ Socket Connecting Error : " + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                            FRZ_bInitSck = false;
-                            FRZ_Client.Reset();
-                        }
+                        FRZ_ReconnectFailCount++;
+                        DebugTextBox.UpdateDebugWindow("FRZ Connect Error: " + ex.Message);
                     }
                 }
-                else
+                else if (FRZ_Client.Connected)
                 {
+                    // 연결 성공 시 초기화
+                    FRZ_ReconnectFailCount = 0;
+
                     if (!FRZ_bInitSend)
                     {
                         var data = new byte[GlobalVar.FRZ_SENDLEN];
@@ -552,9 +568,7 @@ namespace LTSP_Management
                         data[19] = 13;
                         data[20] = 14;
 
-                        FRZ_DataSend(MakeCommand(data, ref (GlobalVar.FRZ_sVar)));
-
-                        DebugTextBox.UpdateDebugWindow("FRZ Initial Socket send done");
+                        FRZ_DataSend(MakeCommand(data, ref GlobalVar.FRZ_sVar));
                         FRZ_bInitSend = true;
                     }
                 }
@@ -569,60 +583,20 @@ namespace LTSP_Management
         {
             try
             {
-                //if (InvokeRequired)
-                //{
-                //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnDisconnectEvent(FRZ_OnDisconnect), this);
-                //    return;
-                //}
                 DebugTextBox.UpdateDebugWindow("FRZ_OnDisconnect !");
-                //20211022 HSK
-                //bSetupsck = false;
-                FRZ_Connected = false;
-                FRZ_Client.Reset();
-
-                FRZ_bInitSck = false;
-                FRZ_bInitSend = false;
-
-                GlobalVar.FRZ_LastCommand = "INIT";
+                //SafeResetFRZ();
                 GlobalVar.FRZ_sVar = default;
                 GlobalVar.FRZ_sVar.location = "FRONT_RIGHT";
             }
             catch (Exception ex)
             {
                 DebugTextBox.UpdateDebugWindow("FRZ OnDisconnect Exception:" + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                FRZ_Connected = false;
-                FRZ_Client.Reset();
-
-                FRZ_bInitSck = false;
-                FRZ_bInitSend = false;
-
-                GlobalVar.FRZ_LastCommand = "INIT";
-                GlobalVar.FRZ_sVar = default;
-                GlobalVar.FRZ_sVar.location = "FRONT_RIGHT";
             }
         }
         void FRZ_OnException(AsyncSocket sender, Exception Ex)
         {
-            //if (InvokeRequired)
-            //{
-            //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnExceptionEvent(FRZ_OnException), Ex);
-            //    return;
-            //}
-            if (FRZ_Client != null)
-                FRZ_Client.Reset();
-
-            FRZ_Connected = false;
-            //CR_Client.Reset();
-
-            FRZ_bInitSck = false;
-            FRZ_bSetupSck = false;
-            FRZ_bInitSend = false;
-
-            GlobalVar.FRZ_LastCommand = "INIT";
-
-            DebugTextBox.UpdateDebugWindow("FRZ INIT reset in exception");
-
-            DebugTextBox.UpdateDebugWindow("FRZ OnDisconnect Exception:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
+            //SafeResetFRZ();
+            DebugTextBox.UpdateDebugWindow("FRZ OnException:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
         }
         void FRZ_SendComplete(AsyncSocket sender) { }
         void FRZ_OnConnect(AsyncSocket sender)
@@ -634,14 +608,8 @@ namespace LTSP_Management
         {
             try
             {
-                //if (InvokeRequired)
-                //{
-                //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnSendCompleteEvent(FRZ_OnTimeout), this);
-                //    return;
-                //}
-
-                FRZ_Client.Reset();
                 DebugTextBox.UpdateDebugWindow("FRZ Socket Timeout Fault!");
+                SafeResetFRZ();
             }
             catch (Exception ex)
             {
@@ -719,7 +687,22 @@ namespace LTSP_Management
         #endregion
 
         #region Center Left - ZedX Socket Connection
+        private void SafeResetCLZ()
+        {
+            if (CLZ_Client == null) return;
+            DebugTextBox.UpdateDebugWindow("[CLZ] Socket Resetting!");
+            try
+            {
+                CLZ_Client.Reset();
+            }
+            catch { }
 
+            CLZ_Connected = false;
+            CLZ_bInitSck = false;
+            CLZ_bInitSend = false;
+
+            GlobalVar.CLZ_LastCommand = "INIT";
+        }
         public bool CLZ_bInitSend = false;
         public void CLZ_ConnectionCheck()
         {
@@ -752,28 +735,33 @@ namespace LTSP_Management
                 #endregion
                 #region Connection Check
 
-                if (!CLZ_Client.Connected)
+                if (!CLZ_Client.Connected && !CLZ_Client.Connecting)
                 {
-                    if (CLZ_Client.Connecting)
+                    int delaySec = Math.Min(10, 3 + CLZ_ReconnectFailCount * 2);
+
+                    if (CLZ_LastConnectAttempt.AddSeconds(delaySec) > DateTime.Now)
+                        return;
+
+                    CLZ_LastConnectAttempt = DateTime.Now;
+                    SafeResetCLZ();
+                    try
                     {
+                        DebugTextBox.UpdateDebugWindow(
+                            $"CLZ reconnect attempt ({CLZ_ReconnectFailCount})");
+
+                        CLZ_Client.Connect(GlobalVar.CLZ_ipEndPoint);
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        try
-                        {
-                            DebugTextBox.UpdateDebugWindow("CLZ Connecting to: " + GlobalVar.CLZ_ip.ToString() + " , " + GlobalVar.CLZ_port.ToString());
-                            CLZ_Client.Connect(GlobalVar.CLZ_ipEndPoint);
-                        }
-                        catch (Exception ex)
-                        {
-                            DebugTextBox.UpdateDebugWindow("CLZ Socket Connecting Error : " + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                            CLZ_bInitSck = false;
-                            CLZ_Client.Reset();
-                        }
+                        CLZ_ReconnectFailCount++;
+                        DebugTextBox.UpdateDebugWindow("CLZ Connect Error: " + ex.Message);
                     }
                 }
-                else
+                else if (CLZ_Client.Connected)
                 {
+                    // 연결 성공 시 초기화
+                    CLZ_ReconnectFailCount = 0;
+
                     if (!CLZ_bInitSend)
                     {
                         var data = new byte[GlobalVar.CLZ_SENDLEN];
@@ -781,9 +769,7 @@ namespace LTSP_Management
                         data[19] = 13;
                         data[20] = 14;
 
-                        CLZ_DataSend(MakeCommand(data, ref (GlobalVar.CLZ_sVar)));
-
-                        DebugTextBox.UpdateDebugWindow("CLZ Initial Socket send done");
+                        CLZ_DataSend(MakeCommand(data, ref GlobalVar.CLZ_sVar));
                         CLZ_bInitSend = true;
                     }
                 }
@@ -804,54 +790,19 @@ namespace LTSP_Management
                 //    return;
                 //}
                 DebugTextBox.UpdateDebugWindow("CLZ_OnDisconnect !");
-                //20211022 HSK
-                //bSetupsck = false;
-                CLZ_Connected = false;
-                CLZ_Client.Reset();
-
-                CLZ_bInitSck = false;
-                CLZ_bInitSend = false;
-
-                GlobalVar.CLZ_LastCommand = "INIT";
+                //SafeResetCLZ();
                 GlobalVar.CLZ_sVar = default;
                 GlobalVar.CLZ_sVar.location = "CENTER_LEFT";
             }
             catch (Exception ex)
             {
                 DebugTextBox.UpdateDebugWindow("CLZ OnDisconnect Exception:" + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                CLZ_Connected = false;
-                CLZ_Client.Reset();
-
-                CLZ_bInitSck = false;
-                CLZ_bInitSend = false;
-
-                GlobalVar.CLZ_LastCommand = "INIT";
-                GlobalVar.CLZ_sVar = default;
-                GlobalVar.CLZ_sVar.location = "CENTER_LEFT";
             }
         }
         void CLZ_OnException(AsyncSocket sender, Exception Ex)
         {
-            //if (InvokeRequired)
-            //{
-            //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnExceptionEvent(CLZ_OnException), Ex);
-            //    return;
-            //}
-            if (CLZ_Client != null)
-                CLZ_Client.Reset();
-
-            CLZ_Connected = false;
-            //CR_Client.Reset();
-
-            CLZ_bInitSck = false;
-            CLZ_bSetupSck = false;
-            CLZ_bInitSend = false;
-
-            GlobalVar.CLZ_LastCommand = "INIT";
-
-            DebugTextBox.UpdateDebugWindow("CLZ INIT reset in exception");
-
-            DebugTextBox.UpdateDebugWindow("CLZ OnDisconnect Exception:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
+            //SafeResetCLZ();
+            DebugTextBox.UpdateDebugWindow("CLZ OnException:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
         }
         void CLZ_SendComplete(AsyncSocket sender) { }
         void CLZ_OnConnect(AsyncSocket sender)
@@ -863,13 +814,7 @@ namespace LTSP_Management
         {
             try
             {
-                //if (InvokeRequired)
-                //{
-                //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnSendCompleteEvent(CLZ_OnTimeout), this);
-                //    return;
-                //}
-
-                CLZ_Client.Reset();
+                SafeResetCLZ();
                 DebugTextBox.UpdateDebugWindow("CLZ Socket Timeout Fault!");
             }
             catch (Exception ex)
@@ -1175,7 +1120,23 @@ namespace LTSP_Management
         #endregion
 
         #region Rear Left - Tmini Socket Connection
+        private void SafeResetRLT()
+        {
 
+            if (RLT_Client == null) return;
+            DebugTextBox.UpdateDebugWindow("[RLT] Socket Resetting!");
+            try
+            {
+                RLT_Client.Reset();
+            }
+            catch { }
+
+            RLT_Connected = false;
+            RLT_bInitSck = false;
+            RLT_bInitSend = false;
+
+            GlobalVar.RLT_LastCommand = "INIT";
+        }
         public bool RLT_bInitSend = false;
         public void RLT_ConnectionCheck()
         {
@@ -1208,27 +1169,33 @@ namespace LTSP_Management
                 #endregion
                 #region Connection Check
 
-                if (!RLT_Client.Connected)
+                if (!RLT_Client.Connected && !RLT_Client.Connecting)
                 {
-                    if (RLT_Client.Connecting)
+                    int delaySec = Math.Min(10, 3 + RLT_ReconnectFailCount * 2);
+
+                    if (RLT_LastConnectAttempt.AddSeconds(delaySec) > DateTime.Now)
+                        return;
+
+                    RLT_LastConnectAttempt = DateTime.Now;
+                    SafeResetRLT();
+                    try
                     {
+                        DebugTextBox.UpdateDebugWindow(
+                            $"RLT reconnect attempt ({RLT_ReconnectFailCount})");
+
+                        RLT_Client.Connect(GlobalVar.RLT_ipEndPoint);
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        try
-                        {
-                            RLT_Client.Connect(GlobalVar.RLT_ipEndPoint);
-                        }
-                        catch (Exception ex)
-                        {
-                            DebugTextBox.UpdateDebugWindow("RLT Socket Connecting Error : " + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                            RLT_bInitSck = false;
-                            RLT_Client.Reset();
-                        }
+                        RLT_ReconnectFailCount++;
+                        DebugTextBox.UpdateDebugWindow("RLT Connect Error: " + ex.Message);
                     }
                 }
-                else
+                else if (RLT_Client.Connected)
                 {
+                    // 연결 성공 시 초기화
+                    RLT_ReconnectFailCount = 0;
+
                     if (!RLT_bInitSend)
                     {
                         var data = new byte[GlobalVar.RLT_SENDLEN];
@@ -1236,9 +1203,7 @@ namespace LTSP_Management
                         data[19] = 13;
                         data[20] = 14;
 
-                        RLT_DataSend(MakeCommand(data, ref (GlobalVar.RLT_sVar)));
-
-                        DebugTextBox.UpdateDebugWindow("RLT Initial Socket send done");
+                        RLT_DataSend(MakeCommand(data, ref GlobalVar.RLT_sVar));
                         RLT_bInitSend = true;
                     }
                 }
@@ -1253,21 +1218,8 @@ namespace LTSP_Management
         {
             try
             {
-                //if (InvokeRequired)
-                //{
-                //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnDisconnectEvent(RLT_OnDisconnect), this);
-                //    return;
-                //}
                 DebugTextBox.UpdateDebugWindow("RLT_OnDisconnect !");
-                //20211022 HSK
-                //bSetupsck = false;
-                RLT_Connected = false;
-                RLT_Client.Reset();
-
-                RLT_bInitSck = false;
-                RLT_bInitSend = false;
-
-                GlobalVar.RLT_LastCommand = "INIT";
+                //SafeResetRLT();
                 GlobalVar.RLT_sVar = default;
                 GlobalVar.RLT_sVar.location = "REAR_LEFT";
 
@@ -1275,39 +1227,12 @@ namespace LTSP_Management
             catch (Exception ex)
             {
                 DebugTextBox.UpdateDebugWindow("RLT OnDisconnect Exception:" + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                RLT_Connected = false;
-                RLT_Client.Reset();
-
-                RLT_bInitSck = false;
-                RLT_bInitSend = false;
-
-                GlobalVar.RLT_LastCommand = "INIT";
-                GlobalVar.RLT_sVar = default;
-                GlobalVar.RLT_sVar.location = "REAR_LEFT";
             }
         }
         void RLT_OnException(AsyncSocket sender, Exception Ex)
         {
-            //if (InvokeRequired)
-            //{
-            //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnExceptionEvent(RLT_OnException), this, Ex);
-            //    return;
-            //}
-            if (RLT_Client != null)
-                RLT_Client.Reset();
-
-            RLT_Connected = false;
-            //CR_Client.Reset();
-
-            RLT_bInitSck = false;
-            RLT_bSetupSck = false;
-            RLT_bInitSend = false;
-
-            GlobalVar.RLT_LastCommand = "INIT";
-
-            DebugTextBox.UpdateDebugWindow("RLT INIT reset in exception");
-
-            DebugTextBox.UpdateDebugWindow("RLT OnDisconnect Exception:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
+            //SafeResetRLT();
+            DebugTextBox.UpdateDebugWindow("RLT OnException:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
         }
         void RLT_SendComplete(AsyncSocket sender) { }
         void RLT_OnConnect(AsyncSocket sender)
@@ -1319,13 +1244,7 @@ namespace LTSP_Management
         {
             try
             {
-                //if (InvokeRequired)
-                //{
-                //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnSendCompleteEvent(RLT_OnTimeout), this);
-                //    return;
-                //}
-
-                RLT_Client.Reset();
+                SafeResetRLT();
                 DebugTextBox.UpdateDebugWindow("RLT Socket Timeout Fault!");
             }
             catch (Exception ex)
@@ -1391,7 +1310,22 @@ namespace LTSP_Management
         #endregion
 
         #region Rear Right - ZedX Socket Connection
+        private void SafeResetRRT()
+        {
+            if (RRT_Client == null) return;
+            DebugTextBox.UpdateDebugWindow("[RRT] Socket Resetting!");
+            try
+            {
+                RRT_Client.Reset();
+            }
+            catch { }
 
+            RRT_Connected = false;
+            RRT_bInitSck = false;
+            RRT_bInitSend = false;
+
+            GlobalVar.RRT_LastCommand = "INIT";
+        }
         public bool RRT_bInitSend = false;
         public void RRT_ConnectionCheck()
         {
@@ -1424,27 +1358,33 @@ namespace LTSP_Management
                 #endregion
                 #region Connection Check
 
-                if (!RRT_Client.Connected)
+                if (!RRT_Client.Connected && !RRT_Client.Connecting)
                 {
-                    if (RRT_Client.Connecting)
+                    int delaySec = Math.Min(10, 3 + RRT_ReconnectFailCount * 2);
+
+                    if (RRT_LastConnectAttempt.AddSeconds(delaySec) > DateTime.Now)
+                        return;
+
+                    RRT_LastConnectAttempt = DateTime.Now;
+                    SafeResetRRT();
+                    try
                     {
+                        DebugTextBox.UpdateDebugWindow(
+                            $"RRT reconnect attempt ({RRT_ReconnectFailCount})");
+
+                        RRT_Client.Connect(GlobalVar.RRT_ipEndPoint);
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        try
-                        {
-                            RRT_Client.Connect(GlobalVar.RRT_ipEndPoint);
-                        }
-                        catch (Exception ex)
-                        {
-                            DebugTextBox.UpdateDebugWindow("RRT Socket Connecting Error : " + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                            RRT_bInitSck = false;
-                            RRT_Client.Reset();
-                        }
+                        RRT_ReconnectFailCount++;
+                        DebugTextBox.UpdateDebugWindow("RRT Connect Error: " + ex.Message);
                     }
                 }
-                else
+                else if (RRT_Client.Connected)
                 {
+                    // 연결 성공 시 초기화
+                    RRT_ReconnectFailCount = 0;
+
                     if (!RRT_bInitSend)
                     {
                         var data = new byte[GlobalVar.RRT_SENDLEN];
@@ -1452,9 +1392,7 @@ namespace LTSP_Management
                         data[19] = 13;
                         data[20] = 14;
 
-                        RRT_DataSend(MakeCommand(data, ref (GlobalVar.RRT_sVar)));
-
-                        DebugTextBox.UpdateDebugWindow("RRT Initial Socket send done");
+                        RRT_DataSend(MakeCommand(data, ref GlobalVar.RRT_sVar));
                         RRT_bInitSend = true;
                     }
                 }
@@ -1469,21 +1407,8 @@ namespace LTSP_Management
         {
             try
             {
-                //if (InvokeRequired)
-                //{
-                //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnDisconnectEvent(RRT_OnDisconnect), this);
-                //    return;
-                //}
                 DebugTextBox.UpdateDebugWindow("RRT_OnDisconnect !");
-                //20211022 HSK
-                //bSetupsck = false;
-                RRT_Connected = false;
-                RRT_Client.Reset();
-
-                RRT_bInitSck = false;
-                RRT_bInitSend = false;
-
-                GlobalVar.RRT_LastCommand = "INIT";
+                //SafeResetRRT();
                 GlobalVar.RRT_sVar = default;
                 GlobalVar.RRT_sVar.location = "REAR_RIGHT";
 
@@ -1491,39 +1416,12 @@ namespace LTSP_Management
             catch (Exception ex)
             {
                 DebugTextBox.UpdateDebugWindow("RRT OnDisconnect Exception:" + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                RRT_Connected = false;
-                RRT_Client.Reset();
-
-                RRT_bInitSck = false;
-                RRT_bInitSend = false;
-
-                GlobalVar.RRT_LastCommand = "INIT";
-                GlobalVar.RRT_sVar = default;
-                GlobalVar.RRT_sVar.location = "REAR_RIGHT";
             }
         }
         void RRT_OnException(AsyncSocket sender, Exception Ex)
         {
-            //if (InvokeRequired)
-            //{
-            //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnExceptionEvent(RRT_OnException), this, Ex);
-            //    return;
-            //}
-            if (RRT_Client != null)
-                RRT_Client.Reset();
-
-            RRT_Connected = false;
-            //CR_Client.Reset();
-
-            RRT_bInitSck = false;
-            RRT_bSetupSck = false;
-            RRT_bInitSend = false;
-
-            GlobalVar.RRT_LastCommand = "INIT";
-
-            DebugTextBox.UpdateDebugWindow("RRT INIT reset in exception");
-
-            DebugTextBox.UpdateDebugWindow("RRT OnDisconnect Exception:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
+            //SafeResetRRT();
+            DebugTextBox.UpdateDebugWindow("RRT OnException:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
         }
         void RRT_SendComplete(AsyncSocket sender) { }
         void RRT_OnConnect(AsyncSocket sender)
@@ -1535,13 +1433,7 @@ namespace LTSP_Management
         {
             try
             {
-                //if (InvokeRequired)
-                //{
-                //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnSendCompleteEvent(RRT_OnTimeout), this);
-                //    return;
-                //}
-
-                RRT_Client.Reset();
+                SafeResetRRT();
                 DebugTextBox.UpdateDebugWindow("RRT Socket Timeout Fault!");
             }
             catch (Exception ex)
@@ -1606,234 +1498,23 @@ namespace LTSP_Management
         }
         #endregion
 
-        #region CLODS Application Socket Connection
-
-        public bool CLODS_bInitSend = false;
-        public void CLODS_ConnectionCheck()
-        {
-            try
-            {
-                #region Socket Initialization
-
-                if (!CLODS_bSetupSck)
-                {
-                    if (CLODS_Client == null)
-                    {
-                        CLODS_Client = new ILKTechnologies_PLC.AsyncSocket("CLODS_Client");
-                        CLODS_Client.OnDisconnect += new ILKTechnologies_PLC.AsyncSocket.OnDisconnectEvent(CLODS_OnDisconnect);
-                        CLODS_Client.OnException += new ILKTechnologies_PLC.AsyncSocket.OnExceptionEvent(CLODS_OnException);
-                        CLODS_Client.OnReceive += new ILKTechnologies_PLC.AsyncSocket.OnReceiveEvent(CLODS_OnReceive);
-                        CLODS_Client.OnSendComplete += new ILKTechnologies_PLC.AsyncSocket.OnSendCompleteEvent(CLODS_SendComplete);
-                        CLODS_Client.OnTimeout += new ILKTechnologies_PLC.AsyncSocket.OnTimeoutEvent(CLODS_OnTimeout);
-                        CLODS_Client.OnConnect += new ILKTechnologies_PLC.AsyncSocket.OnConnectEvent(CLODS_OnConnect);
-                        CLODS_Client.RcvLengthSize = GlobalVar.CLODS_RECVLEN;
-                        CLODS_Client.DebugTextBox = DebugTextBox;
-
-                        GlobalVar.CLODS_ipEndPoint = new IPEndPoint(IPAddress.Parse(GlobalVar.CLODS_ip), GlobalVar.CLODS_port);
-                    }
-
-                    CLODS_bSetupSck = true;
-                    DebugTextBox.UpdateDebugWindow("CLODS Socket Initialization Complete ! ");
-
-                    //Form1.CoreRunCommand();
-                }
-                #endregion
-                #region Connection Check
-
-                if (!CLODS_Client.Connected)
-                {
-                    if (CLODS_Client.Connecting)
-                    {
-                    }
-                    else
-                    {
-                        try
-                        {
-                            CLODS_Client.Connect(GlobalVar.CLODS_ipEndPoint);
-                        }
-                        catch (Exception ex)
-                        {
-                            DebugTextBox.UpdateDebugWindow("CLODS Socket Connecting Error : " + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                            CLODS_bInitSck = false;
-                            CLODS_Client.Reset();
-                        }
-                    }
-                }
-                else
-                {
-                    if (!CLODS_bInitSend)
-                    {
-                        var data = new byte[GlobalVar.CLODS_SENDLEN];
-                        data[18] = 12;
-                        data[19] = 13;
-                        data[20] = 14;
-
-                        CLODS_DataSend(MakeCommand_CLODS(data));
-
-                        DebugTextBox.UpdateDebugWindow("CLODS Initial Socket send done");
-                        CLODS_bInitSend = true;
-                    }
-                }
-                #endregion
-            }
-            catch (Exception ex)
-            {
-                DebugTextBox.UpdateDebugWindow("CLODS Socket Check Error : " + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-            }
-        }
-        public void CLODS_OnDisconnect(AsyncSocket sender)
-        {
-            try
-            {
-                //if (InvokeRequired)
-                //{
-                //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnDisconnectEvent(CLODS_OnDisconnect), this);
-                //    return;
-                //}
-                DebugTextBox.UpdateDebugWindow("CLODS_OnDisconnect !");
-                //20211022 HSK
-                //bSetupsck = false;
-                CLODS_Connected = false;
-                CLODS_Client.Reset();
-
-                CLODS_bInitSck = false;
-                CLODS_bInitSend = false;
-
-                GlobalVar.CLODS_LastCommand = "INIT";
-
-                GlobalVar.CLODS_sVar = default;
-            }
-            catch (Exception ex)
-            {
-                DebugTextBox.UpdateDebugWindow("CLODS OnDisconnect Exception:" + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                CLODS_Connected = false;
-                CLODS_Client.Reset();
-
-                CLODS_bInitSck = false;
-                CLODS_bInitSend = false;
-
-                GlobalVar.CLODS_LastCommand = "INIT";
-            }
-        }
-        void CLODS_OnException(AsyncSocket sender, Exception Ex)
-        {
-            //if (InvokeRequired)
-            //{
-            //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnExceptionEvent(CLODS_OnException), this, Ex);
-            //    return;
-            //}
-            if (CLODS_Client != null)
-                CLODS_Client.Reset();
-
-            CLODS_Connected = false;
-            //CR_Client.Reset();
-
-            CLODS_bInitSck = false;
-            CLODS_bSetupSck = false;
-            CLODS_bInitSend = false;
-
-            GlobalVar.CLODS_LastCommand = "INIT";
-
-            DebugTextBox.UpdateDebugWindow("CLODS INIT reset in exception");
-
-            DebugTextBox.UpdateDebugWindow("CLODS OnDisconnect Exception:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
-        }
-        void CLODS_SendComplete(AsyncSocket sender) { }
-        void CLODS_OnConnect(AsyncSocket sender)
-        {
-            DebugTextBox.UpdateDebugWindow("CLODS_OnConnected !");
-
-        }
-        void CLODS_OnTimeout(AsyncSocket sender)
-        {
-            try
-            {
-                //if (InvokeRequired)
-                //{
-                //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnSendCompleteEvent(CLODS_OnTimeout), this);
-                //    return;
-                //}
-
-                CLODS_Client.Reset();
-                DebugTextBox.UpdateDebugWindow("CLODS Socket Timeout Fault!");
-            }
-            catch (Exception ex)
-            {
-                DebugTextBox.UpdateDebugWindow("CLODS OnTimeout Exception:" + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-            }
-        }
-
-        private object CLODS_OnReceiveLockObj = new object();
-        void CLODS_OnReceive(AsyncSocket sender, byte[] Data)
-        {
-            try
-            {
-                System.Threading.Monitor.Enter(CLODS_OnReceiveLockObj);
-                {
-                    //DebugTextBox.UpdateDebugWindow("CLODS_OnReceive: " + Data.Length.ToString());
-                    var currentData = new byte[GlobalVar.CLODS_RECVLEN];
-                    Array.Copy(Data, 0, currentData, 0, GlobalVar.CLODS_RECVLEN);
-
-                    ParseCommand_CLODS(currentData);
-
-                    GlobalVar.CLODS_Data_Received = true;
-
-                    var sendData = MakeCommand_CLODS(currentData);
-
-                    //send echo here.
-                    CLODS_DataSend(sendData);
-                }
-
-            }
-            catch (Exception ex)
-            {
-                DebugTextBox.UpdateDebugWindow("[CLODS] OnReceive Exception:" + ex.StackTrace.ToString() + ":" + ex.Message + ":" + ex.Source.ToString());
-            }
-            finally
-            {
-                System.Threading.Monitor.Exit(CLODS_OnReceiveLockObj);
-            }
-        }
-        public bool CLODS_DataSend(byte[] data)
-        {
-            bool result = false;
-            try
-            {
-                if (CLODS_Client != null && CLODS_Client.Connected)
-                {
-                    CLODS_Client.Send(data);
-                    GlobalVar.CLODS_Data_Send_Time = DateTime.Now;
-                    GlobalVar.CLODS_Data_Received = false;
-                    return true;
-                }
-                else
-                {
-                    DebugTextBox.UpdateDebugWindow("CLODS Socket Data Send Error : Not Connected");
-                }
-            }
-            catch (Exception ex)
-            {
-                DebugTextBox.UpdateDebugWindow("CLODS Socket Data Send Exception :" + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-            }
-            return result;
-        }
-
-        public void CLODS_Disconnect()
-        {
-            try
-            {
-                DebugTextBox.UpdateDebugWindow("Disconnecting CLODS Client from server!");
-                if (CLODS_Client.Connected) CLODS_Client.Disconnect();
-            }
-            catch (Exception ex)
-            {
-                DebugTextBox.UpdateDebugWindow("Exception in CLODS disconnect: " + ex.Message.ToString());
-            }
-        }
-        #endregion
-
         #region CPS Application Socket Connection
+        private void SafeResetCPS()
+        {
+            if (CPS_Client == null) return;
+            DebugTextBox.UpdateDebugWindow("[CPS] Socket Resetting!");
+            try
+            {
+                CPS_Client.Reset();
+            }
+            catch { }
 
+            CPS_Connected = false;
+            CPS_bInitSck = false;
+            CPS_bInitSend = false;
+
+            GlobalVar.CPS_LastCommand = "INIT";
+        }
         public bool CPS_bInitSend = false;
         public void CPS_ConnectionCheck()
         {
@@ -1866,27 +1547,33 @@ namespace LTSP_Management
                 #endregion
                 #region Connection Check
 
-                if (!CPS_Client.Connected)
+                // --- 연결 상태 ---
+                if (!CPS_Client.Connected && !CPS_Client.Connecting)
                 {
-                    if (CPS_Client.Connecting)
+                    int delaySec = Math.Min(10, 3 + CPS_ReconnectFailCount * 2);
+
+                    if (CPS_LastConnectAttempt.AddSeconds(delaySec) > DateTime.Now)
+                        return;
+
+                    CPS_LastConnectAttempt = DateTime.Now;
+                    SafeResetCPS();
+                    try
                     {
+                        DebugTextBox.UpdateDebugWindow(
+                            $"CPS reconnect attempt ({CPS_ReconnectFailCount})");
+
+                        CPS_Client.Connect(GlobalVar.CPS_ipEndPoint);
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        try
-                        {
-                            CPS_Client.Connect(GlobalVar.CPS_ipEndPoint);
-                        }
-                        catch (Exception ex)
-                        {
-                            DebugTextBox.UpdateDebugWindow("CPS Socket Connecting Error : " + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                            CPS_bInitSck = false;
-                            CPS_Client.Reset();
-                        }
+                        CPS_ReconnectFailCount++;
+                        DebugTextBox.UpdateDebugWindow("CPS Connect Error: " + ex.Message);
                     }
                 }
-                else
+                else if (CPS_Client.Connected)
                 {
+                    CPS_ReconnectFailCount = 0;
+
                     if (!CPS_bInitSend)
                     {
                         var data = new byte[GlobalVar.CPS_SENDLEN];
@@ -1894,9 +1581,7 @@ namespace LTSP_Management
                         data[19] = 13;
                         data[20] = 14;
 
-                        CPS_DataSend(MakeCommand_CPS(data));
-
-                        DebugTextBox.UpdateDebugWindow("CPS Initial Socket send done");
+                        CPS_DataSend(MakeCommand(data, ref GlobalVar.CPS_sVar));
                         CPS_bInitSend = true;
                     }
                 }
@@ -1917,15 +1602,7 @@ namespace LTSP_Management
                 //    return;
                 //}
                 DebugTextBox.UpdateDebugWindow("CPS_OnDisconnect !");
-                //20211022 HSK
-                //bSetupsck = false;
-                CPS_Connected = false;
-                CPS_Client.Reset();
-
-                CPS_bInitSck = false;
-                CPS_bInitSend = false;
-
-                GlobalVar.CPS_LastCommand = "INIT";
+                //SafeResetCPS();
 
                 GlobalVar.CPS_sVar = default;
 
@@ -1941,43 +1618,12 @@ namespace LTSP_Management
             catch (Exception ex)
             {
                 DebugTextBox.UpdateDebugWindow("CPS OnDisconnect Exception:" + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                CPS_Connected = false;
-                CPS_Client.Reset();
-
-                CPS_bInitSck = false;
-                CPS_bInitSend = false;
-
-                GlobalVar.CPS_LastCommand = "INIT";
-
-                //reset.
-                Array.Clear(GlobalVar.CPS_Lane_Enable, 0, GlobalVar.CPS_Lane_Enable.Length);
-                Array.Clear(GlobalVar.CPS_Lane_Enabled, 0, GlobalVar.CPS_Lane_Enabled.Length);
-                Array.Clear(GlobalVar.CPS_Lane_RD, 0, GlobalVar.CPS_Lane_RD.Length);
-                Array.Clear(GlobalVar.CPS_Lane_Fault, 0, GlobalVar.CPS_Lane_Fault.Length);
             }
         }
         void CPS_OnException(AsyncSocket sender, Exception Ex)
         {
-            //if (InvokeRequired)
-            //{
-            //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnExceptionEvent(CPS_OnException), this, Ex);
-            //    return;
-            //}
-            if (CPS_Client != null)
-                CPS_Client.Reset();
-
-            CPS_Connected = false;
-            //CR_Client.Reset();
-
-            CPS_bInitSck = false;
-            CPS_bSetupSck = false;
-            CPS_bInitSend = false;
-
-            GlobalVar.CPS_LastCommand = "INIT";
-
-            DebugTextBox.UpdateDebugWindow("CPS INIT reset in exception");
-
-            DebugTextBox.UpdateDebugWindow("CPS OnDisconnect Exception:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
+            //SafeResetCPS();
+            DebugTextBox.UpdateDebugWindow("CPS OnException:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
         }
         void CPS_SendComplete(AsyncSocket sender) { }
         void CPS_OnConnect(AsyncSocket sender)
@@ -1989,13 +1635,7 @@ namespace LTSP_Management
         {
             try
             {
-                //if (InvokeRequired)
-                //{
-                //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnSendCompleteEvent(CPS_OnTimeout), this);
-                //    return;
-                //}
-
-                CPS_Client.Reset();
+                SafeResetCPS();
                 DebugTextBox.UpdateDebugWindow("CPS Socket Timeout Fault!");
             }
             catch (Exception ex)
@@ -2074,7 +1714,22 @@ namespace LTSP_Management
         #endregion
 
         #region ZB1_CPS Application Socket Connection
+        private void SafeResetZB1_CPS()
+        {
+            if (ZB1_CPS_Client == null) return;
+            DebugTextBox.UpdateDebugWindow("[ZB1_CPS] Socket Resetting!");
+            try
+            {
+                ZB1_CPS_Client.Reset();
+            }
+            catch { }
 
+            ZB1_CPS_Connected = false;
+            ZB1_CPS_bInitSck = false;
+            ZB1_CPS_bInitSend = false;
+
+            GlobalVar.ZB1_CPS_LastCommand = "INIT";
+        }
         public bool ZB1_CPS_bInitSend = false;
         public void ZB1_CPS_ConnectionCheck()
         {
@@ -2107,27 +1762,33 @@ namespace LTSP_Management
                 #endregion
                 #region Connection Check
 
-                if (!ZB1_CPS_Client.Connected)
+                // --- 연결 상태 ---
+                if (!ZB1_CPS_Client.Connected && !ZB1_CPS_Client.Connecting)
                 {
-                    if (ZB1_CPS_Client.Connecting)
+                    int delaySec = Math.Min(10, 3 + ZB1_CPS_ReconnectFailCount * 2);
+
+                    if (ZB1_CPS_LastConnectAttempt.AddSeconds(delaySec) > DateTime.Now)
+                        return;
+
+                    ZB1_CPS_LastConnectAttempt = DateTime.Now;
+                    SafeResetZB1_CPS();
+                    try
                     {
+                        DebugTextBox.UpdateDebugWindow(
+                            $"ZB1_CPS reconnect attempt ({ZB1_CPS_ReconnectFailCount})");
+
+                        ZB1_CPS_Client.Connect(GlobalVar.ZB1_CPS_ipEndPoint);
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        try
-                        {
-                            ZB1_CPS_Client.Connect(GlobalVar.ZB1_CPS_ipEndPoint);
-                        }
-                        catch (Exception ex)
-                        {
-                            DebugTextBox.UpdateDebugWindow("ZB1_CPS Socket Connecting Error : " + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                            ZB1_CPS_bInitSck = false;
-                            ZB1_CPS_Client.Reset();
-                        }
+                        ZB1_CPS_ReconnectFailCount++;
+                        DebugTextBox.UpdateDebugWindow("ZB1_CPS Connect Error: " + ex.Message);
                     }
                 }
-                else
+                else if (ZB1_CPS_Client.Connected)
                 {
+                    ZB1_CPS_ReconnectFailCount = 0;
+
                     if (!ZB1_CPS_bInitSend)
                     {
                         var data = new byte[GlobalVar.ZB1_CPS_SENDLEN];
@@ -2136,8 +1797,6 @@ namespace LTSP_Management
                         data[20] = 14;
 
                         ZB1_CPS_DataSend(MakeCommand(data, ref GlobalVar.ZB1_CPS_sVar));
-
-                        DebugTextBox.UpdateDebugWindow("ZB1_CPS Initial Socket send done");
                         ZB1_CPS_bInitSend = true;
                     }
                 }
@@ -2158,13 +1817,7 @@ namespace LTSP_Management
                 //    return;
                 //}
                 DebugTextBox.UpdateDebugWindow("ZB1_CPS_OnDisconnect !");
-                //20211022 HSK
-                //bSetupsck = false;
-                ZB1_CPS_Connected = false;
-                ZB1_CPS_Client.Reset();
-
-                ZB1_CPS_bInitSck = false;
-                ZB1_CPS_bInitSend = false;
+                //SafeResetZB1_CPS();
 
                 //For next connection.
                 if (GlobalVar.ZB1_CPS_ZB_Num != GlobalVar.ZB1_CPS_Update_to_ZB_Num)
@@ -2202,68 +1855,12 @@ namespace LTSP_Management
             catch (Exception ex)
             {
                 DebugTextBox.UpdateDebugWindow("ZB1_CPS OnDisconnect Exception:" + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                ZB1_CPS_Connected = false;
-                ZB1_CPS_Client.Reset();
-
-                ZB1_CPS_bInitSck = false;
-                ZB1_CPS_bInitSend = false;
-
-                //For next connection.
-                if (GlobalVar.ZB1_CPS_ZB_Num != GlobalVar.ZB1_CPS_Update_to_ZB_Num)
-                {
-                    GlobalVar.ZB1_CPS_sVar.Reset();
-
-                    GlobalVar.ZB1_CPS_ZB_Num = GlobalVar.ZB1_CPS_Update_to_ZB_Num;
-                    GlobalVar.ZB1_CPS_sVar.zedboxNum = GlobalVar.ZB1_CPS_ZB_Num;
-
-                    GlobalVar.ZB1_CPS_ip = GlobalVar.jetson_ip_list[GlobalVar.ZB1_CPS_ZB_Num - 1];
-                    GlobalVar.ZB1_CPS_ipEndPoint = new IPEndPoint(IPAddress.Parse(GlobalVar.ZB1_CPS_ip), GlobalVar.ZB1_CPS_port);
-
-                    if (GlobalVar.ZB1_CPS_ZB_Num == 1)
-                    {
-                        GlobalVar.ZB1_CPS_sVar.bEnableOccupancyCheck_Left = true;
-                        GlobalVar.ZB1_CPS_sVar.bEnableOccupancyCheck_Right = false;
-                    }
-                    else if (GlobalVar.ZB1_CPS_ZB_Num == 2)
-                    {
-                        GlobalVar.ZB1_CPS_sVar.bEnableOccupancyCheck_Left = true;
-                        GlobalVar.ZB1_CPS_sVar.bEnableOccupancyCheck_Right = true;
-                    }
-                    else if (GlobalVar.ZB1_CPS_ZB_Num == 3)
-                    {
-                        GlobalVar.ZB1_CPS_sVar.bEnableOccupancyCheck_Left = false;
-                        GlobalVar.ZB1_CPS_sVar.bEnableOccupancyCheck_Right = true;
-                    }
-
-                    DebugTextBox.UpdateDebugWindow("ZB1_CPS new ZB: " + GlobalVar.ZB1_CPS_ZB_Num.ToString());
-                }
-                else DebugTextBox.UpdateDebugWindow("ZB1_CPS disconnected but no changing of zedbox. current zb: " + GlobalVar.ZB1_CPS_ZB_Num.ToString());
-
-                GlobalVar.ZB1_CPS_LastCommand = "INIT";
             }
         }
         void ZB1_CPS_OnException(AsyncSocket sender, Exception Ex)
         {
-            //if (InvokeRequired)
-            //{
-            //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnExceptionEvent(ZB1_CPS_OnException), this, Ex);
-            //    return;
-            //}
-            if (ZB1_CPS_Client != null)
-                ZB1_CPS_Client.Reset();
-
-            ZB1_CPS_Connected = false;
-            //CR_Client.Reset();
-
-            ZB1_CPS_bInitSck = false;
-            ZB1_CPS_bSetupSck = false;
-            ZB1_CPS_bInitSend = false;
-
-            GlobalVar.ZB1_CPS_LastCommand = "INIT";
-
-            DebugTextBox.UpdateDebugWindow("ZB1_CPS INIT reset in exception");
-
-            DebugTextBox.UpdateDebugWindow("ZB1_CPS OnDisconnect Exception:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
+            //SafeResetZB1_CPS();
+            DebugTextBox.UpdateDebugWindow("ZB1_CPS OnException:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
         }
         void ZB1_CPS_SendComplete(AsyncSocket sender) { }
         void ZB1_CPS_OnConnect(AsyncSocket sender )
@@ -2275,13 +1872,7 @@ namespace LTSP_Management
         {
             try
             {
-                //if (InvokeRequired)
-                //{
-                //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnSendCompleteEvent(ZB1_CPS_OnTimeout), this);
-                //    return;
-                //}
-
-                ZB1_CPS_Client.Reset();
+                SafeResetZB1_CPS();
                 DebugTextBox.UpdateDebugWindow("ZB1_CPS Socket Timeout Fault!");
             }
             catch (Exception ex)
@@ -2395,7 +1986,22 @@ namespace LTSP_Management
         #endregion
 
         #region ZB2_CPS Application Socket Connection
+        private void SafeResetZB2_CPS()
+        {
+            if (ZB2_CPS_Client == null) return;
+            DebugTextBox.UpdateDebugWindow("[ZB2_CPS] Socket Resetting!");
+            try
+            {
+                ZB2_CPS_Client.Reset();
+            }
+            catch { }
 
+            ZB2_CPS_Connected = false;
+            ZB2_CPS_bInitSck = false;
+            ZB2_CPS_bInitSend = false;
+
+            GlobalVar.ZB2_CPS_LastCommand = "INIT";
+        }
         public bool ZB2_CPS_bInitSend = false;
         public void ZB2_CPS_ConnectionCheck()
         {
@@ -2428,27 +2034,33 @@ namespace LTSP_Management
                 #endregion
                 #region Connection Check
 
-                if (!ZB2_CPS_Client.Connected)
+                // --- 연결 상태 ---
+                if (!ZB2_CPS_Client.Connected && !ZB2_CPS_Client.Connecting)
                 {
-                    if (ZB2_CPS_Client.Connecting)
+                    int delaySec = Math.Min(10, 3 + ZB2_CPS_ReconnectFailCount * 2);
+
+                    if (ZB2_CPS_LastConnectAttempt.AddSeconds(delaySec) > DateTime.Now)
+                        return;
+
+                    ZB2_CPS_LastConnectAttempt = DateTime.Now;
+                    SafeResetZB2_CPS();
+                    try
                     {
+                        DebugTextBox.UpdateDebugWindow(
+                            $"ZB2_CPS reconnect attempt ({ZB2_CPS_ReconnectFailCount})");
+
+                        ZB2_CPS_Client.Connect(GlobalVar.ZB2_CPS_ipEndPoint);
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        try
-                        {
-                            ZB2_CPS_Client.Connect(GlobalVar.ZB2_CPS_ipEndPoint);
-                        }
-                        catch (Exception ex)
-                        {
-                            DebugTextBox.UpdateDebugWindow("ZB2_CPS Socket Connecting Error : " + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                            ZB2_CPS_bInitSck = false;
-                            ZB2_CPS_Client.Reset();
-                        }
+                        ZB2_CPS_ReconnectFailCount++;
+                        DebugTextBox.UpdateDebugWindow("ZB2_CPS Connect Error: " + ex.Message);
                     }
                 }
-                else
+                else if (ZB2_CPS_Client.Connected)
                 {
+                    ZB2_CPS_ReconnectFailCount = 0;
+
                     if (!ZB2_CPS_bInitSend)
                     {
                         var data = new byte[GlobalVar.ZB2_CPS_SENDLEN];
@@ -2457,8 +2069,6 @@ namespace LTSP_Management
                         data[20] = 14;
 
                         ZB2_CPS_DataSend(MakeCommand(data, ref GlobalVar.ZB2_CPS_sVar));
-
-                        DebugTextBox.UpdateDebugWindow("ZB2_CPS Initial Socket send done");
                         ZB2_CPS_bInitSend = true;
                     }
                 }
@@ -2481,12 +2091,7 @@ namespace LTSP_Management
                 DebugTextBox.UpdateDebugWindow("ZB2_CPS_OnDisconnect !");
                 //20211022 HSK
                 //bSetupsck = false;
-                ZB2_CPS_Connected = false;
-                ZB2_CPS_Client.Reset();
-
-                ZB2_CPS_bInitSck = false;
-                ZB2_CPS_bInitSend = false;
-
+                //SafeResetZB2_CPS();
                 //GlobalVar.ZB2_CPS_sVar = default;
                 GlobalVar.ZB2_CPS_sVar.location = "FRONT_CPS2";
 
@@ -2526,47 +2131,6 @@ namespace LTSP_Management
             catch (Exception ex)
             {
                 DebugTextBox.UpdateDebugWindow("ZB2_CPS OnDisconnect Exception:" + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                ZB2_CPS_Connected = false;
-                ZB2_CPS_Client.Reset();
-
-                ZB2_CPS_bInitSck = false;
-                ZB2_CPS_bInitSend = false;
-
-                //GlobalVar.ZB2_CPS_sVar = default;
-                GlobalVar.ZB2_CPS_sVar.location = "FRONT_CPS2";
-
-                //For next connection.
-                if (GlobalVar.ZB2_CPS_ZB_Num != GlobalVar.ZB2_CPS_Update_to_ZB_Num)
-                {
-                    GlobalVar.ZB2_CPS_sVar.Reset();
-
-                    GlobalVar.ZB2_CPS_ZB_Num = GlobalVar.ZB2_CPS_Update_to_ZB_Num;
-                    GlobalVar.ZB2_CPS_sVar.zedboxNum = GlobalVar.ZB2_CPS_ZB_Num;
-
-                    GlobalVar.ZB2_CPS_ip = GlobalVar.jetson_ip_list[GlobalVar.ZB2_CPS_ZB_Num - 1];
-                    GlobalVar.ZB2_CPS_ipEndPoint = new IPEndPoint(IPAddress.Parse(GlobalVar.ZB2_CPS_ip), GlobalVar.ZB2_CPS_port);
-
-                    if (GlobalVar.ZB2_CPS_ZB_Num == 3)
-                    {
-                        GlobalVar.ZB2_CPS_sVar.bEnableOccupancyCheck_Left = true;
-                        GlobalVar.ZB2_CPS_sVar.bEnableOccupancyCheck_Right = false;
-                    }
-                    else if (GlobalVar.ZB2_CPS_ZB_Num == 4)
-                    {
-                        GlobalVar.ZB2_CPS_sVar.bEnableOccupancyCheck_Left = true;
-                        GlobalVar.ZB2_CPS_sVar.bEnableOccupancyCheck_Right = true;
-                    }
-                    else if (GlobalVar.ZB2_CPS_ZB_Num == 5)
-                    {
-                        GlobalVar.ZB2_CPS_sVar.bEnableOccupancyCheck_Left = false;
-                        GlobalVar.ZB2_CPS_sVar.bEnableOccupancyCheck_Right = true;
-                    }
-
-                    DebugTextBox.UpdateDebugWindow("ZB2_CPS new ZB: " + GlobalVar.ZB2_CPS_ZB_Num.ToString());
-                }
-                else DebugTextBox.UpdateDebugWindow("ZB2_CPS disconnected but no changing of zedbox. current zb: " + GlobalVar.ZB2_CPS_ZB_Num.ToString());
-
-                GlobalVar.ZB2_CPS_LastCommand = "INIT";
             }
         }
         void ZB2_CPS_OnException(AsyncSocket sender, Exception Ex)
@@ -2576,21 +2140,8 @@ namespace LTSP_Management
             //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnExceptionEvent(ZB2_CPS_OnException), this, Ex);
             //    return;
             //}
-            if (ZB2_CPS_Client != null)
-                ZB2_CPS_Client.Reset();
-
-            ZB2_CPS_Connected = false;
-            //CR_Client.Reset();
-
-            ZB2_CPS_bInitSck = false;
-            ZB2_CPS_bSetupSck = false;
-            ZB2_CPS_bInitSend = false;
-
-            GlobalVar.ZB2_CPS_LastCommand = "INIT";
-
-            DebugTextBox.UpdateDebugWindow("ZB2_CPS INIT reset in exception");
-
-            DebugTextBox.UpdateDebugWindow("ZB2_CPS OnDisconnect Exception:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
+            //SafeResetZB2_CPS();
+            DebugTextBox.UpdateDebugWindow("ZB2_CPS OnException:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
         }
         void ZB2_CPS_SendComplete(AsyncSocket sender) { }
         void ZB2_CPS_OnConnect(AsyncSocket sender)
@@ -2602,13 +2153,7 @@ namespace LTSP_Management
         {
             try
             {
-                //if (InvokeRequired)
-                //{
-                //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnSendCompleteEvent(ZB2_CPS_OnTimeout), this);
-                //    return;
-                //}
-
-                ZB2_CPS_Client.Reset();
+                SafeResetZB2_CPS();
                 DebugTextBox.UpdateDebugWindow("ZB2_CPS Socket Timeout Fault!");
             }
             catch (Exception ex)
@@ -2721,7 +2266,22 @@ namespace LTSP_Management
         #endregion
 
         #region ZB3_CPS Application Socket Connection
+        private void SafeResetZB3_CPS()
+        {
+            if (ZB3_CPS_Client == null) return;
+            DebugTextBox.UpdateDebugWindow("[ZB3_CPS] Socket Resetting!");
+            try
+            {
+                ZB3_CPS_Client.Reset();
+            }
+            catch { }
 
+            ZB3_CPS_Connected = false;
+            ZB3_CPS_bInitSck = false;
+            ZB3_CPS_bInitSend = false;
+
+            GlobalVar.ZB3_CPS_LastCommand = "INIT";
+        }
         public bool ZB3_CPS_bInitSend = false;
         public void ZB3_CPS_ConnectionCheck()
         {
@@ -2754,27 +2314,33 @@ namespace LTSP_Management
                 #endregion
                 #region Connection Check
 
-                if (!ZB3_CPS_Client.Connected)
+                // --- 연결 상태 ---
+                if (!ZB3_CPS_Client.Connected && !ZB3_CPS_Client.Connecting)
                 {
-                    if (ZB3_CPS_Client.Connecting)
+                    int delaySec = Math.Min(10, 3 + ZB3_CPS_ReconnectFailCount * 2);
+
+                    if (ZB3_CPS_LastConnectAttempt.AddSeconds(delaySec) > DateTime.Now)
+                        return;
+
+                    ZB3_CPS_LastConnectAttempt = DateTime.Now;
+                    SafeResetZB3_CPS();
+                    try
                     {
+                        DebugTextBox.UpdateDebugWindow(
+                            $"ZB3_CPS reconnect attempt ({ZB3_CPS_ReconnectFailCount})");
+
+                        ZB3_CPS_Client.Connect(GlobalVar.ZB3_CPS_ipEndPoint);
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        try
-                        {
-                            ZB3_CPS_Client.Connect(GlobalVar.ZB3_CPS_ipEndPoint);
-                        }
-                        catch (Exception ex)
-                        {
-                            DebugTextBox.UpdateDebugWindow("ZB3_CPS Socket Connecting Error : " + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                            ZB3_CPS_bInitSck = false;
-                            ZB3_CPS_Client.Reset();
-                        }
+                        ZB3_CPS_ReconnectFailCount++;
+                        DebugTextBox.UpdateDebugWindow("ZB3_CPS Connect Error: " + ex.Message);
                     }
                 }
-                else
+                else if (ZB3_CPS_Client.Connected)
                 {
+                    ZB3_CPS_ReconnectFailCount = 0;
+
                     if (!ZB3_CPS_bInitSend)
                     {
                         var data = new byte[GlobalVar.ZB3_CPS_SENDLEN];
@@ -2783,8 +2349,6 @@ namespace LTSP_Management
                         data[20] = 14;
 
                         ZB3_CPS_DataSend(MakeCommand(data, ref GlobalVar.ZB3_CPS_sVar));
-
-                        DebugTextBox.UpdateDebugWindow("ZB3_CPS Initial Socket send done");
                         ZB3_CPS_bInitSend = true;
                     }
                 }
@@ -2799,18 +2363,8 @@ namespace LTSP_Management
         {
             try
             {
-                //if (InvokeRequired)
-                //{
-                //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnDisconnectEvent(ZB3_CPS_OnDisconnect), this);
-                //    return;
-                //}
                 DebugTextBox.UpdateDebugWindow("ZB3_CPS_OnDisconnect !");
-                //20211022 HSK
-                //bSetupsck = false;
-                ZB3_CPS_Connected = false;
-                ZB3_CPS_Client.Reset();
-
-                //GlobalVar.ZB3_CPS_sVar = default;               
+                //SafeResetZB3_CPS();
                 GlobalVar.ZB3_CPS_sVar.location = "FRONT_CPS3";
 
                 ZB3_CPS_bInitSck = false;
@@ -2852,71 +2406,12 @@ namespace LTSP_Management
             catch (Exception ex)
             {
                 DebugTextBox.UpdateDebugWindow("ZB3_CPS OnDisconnect Exception:" + ex.StackTrace.ToString() + "\r\n" + ex.Message + "\r\n" + ex.Source.ToString());
-                ZB3_CPS_Connected = false;
-                ZB3_CPS_Client.Reset();
-
-                //GlobalVar.ZB3_CPS_sVar = default;
-                GlobalVar.ZB3_CPS_sVar.location = "FRONT_CPS3";
-
-                ZB3_CPS_bInitSck = false;
-                ZB3_CPS_bInitSend = false;
-
-                //For next connection.
-                if (GlobalVar.ZB3_CPS_ZB_Num != GlobalVar.ZB3_CPS_Update_to_ZB_Num)
-                {
-                    GlobalVar.ZB3_CPS_sVar.Reset();
-
-                    GlobalVar.ZB3_CPS_ZB_Num = GlobalVar.ZB3_CPS_Update_to_ZB_Num;
-                    GlobalVar.ZB3_CPS_sVar.zedboxNum = GlobalVar.ZB3_CPS_ZB_Num;
-
-                    GlobalVar.ZB3_CPS_ip = GlobalVar.jetson_ip_list[GlobalVar.ZB3_CPS_ZB_Num - 1];
-                    GlobalVar.ZB3_CPS_ipEndPoint = new IPEndPoint(IPAddress.Parse(GlobalVar.ZB3_CPS_ip), GlobalVar.ZB3_CPS_port);
-
-                    if (GlobalVar.ZB3_CPS_ZB_Num == 5)
-                    {
-                        GlobalVar.ZB3_CPS_sVar.bEnableOccupancyCheck_Left = true;
-                        GlobalVar.ZB3_CPS_sVar.bEnableOccupancyCheck_Right = false;
-                    }
-                    else if (GlobalVar.ZB3_CPS_ZB_Num == 6)
-                    {
-                        GlobalVar.ZB3_CPS_sVar.bEnableOccupancyCheck_Left = true;
-                        GlobalVar.ZB3_CPS_sVar.bEnableOccupancyCheck_Right = true;
-                    }
-                    else if (GlobalVar.ZB3_CPS_ZB_Num == 7)
-                    {
-                        GlobalVar.ZB3_CPS_sVar.bEnableOccupancyCheck_Left = false;
-                        GlobalVar.ZB3_CPS_sVar.bEnableOccupancyCheck_Right = true;
-                    }
-
-                    DebugTextBox.UpdateDebugWindow("ZB3_CPS new ZB: " + GlobalVar.ZB3_CPS_ZB_Num.ToString());
-                }
-                else DebugTextBox.UpdateDebugWindow("ZB3_CPS disconnected but no changing of zedbox. current zb: " + GlobalVar.ZB3_CPS_ZB_Num.ToString());
-
-                GlobalVar.ZB3_CPS_LastCommand = "INIT";
             }
         }
         void ZB3_CPS_OnException(AsyncSocket sender, Exception Ex)
         {
-            //if (InvokeRequired)
-            //{
-            //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnExceptionEvent(ZB3_CPS_OnException), this, Ex);
-            //    return;
-            //}
-            if (ZB3_CPS_Client != null)
-                ZB3_CPS_Client.Reset();
-
-            ZB3_CPS_Connected = false;
-            //CR_Client.Reset();
-
-            ZB3_CPS_bInitSck = false;
-            ZB3_CPS_bSetupSck = false;
-            ZB3_CPS_bInitSend = false;
-
-            GlobalVar.ZB3_CPS_LastCommand = "INIT";
-
-            DebugTextBox.UpdateDebugWindow("ZB3_CPS INIT reset in exception");
-
-            DebugTextBox.UpdateDebugWindow("ZB3_CPS OnDisconnect Exception:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
+            //SafeResetZB3_CPS();
+            DebugTextBox.UpdateDebugWindow("ZB3_CPS OnException:" + Ex.StackTrace.ToString() + "\r\n" + Ex.Message + "\r\n" + Ex.Source.ToString());
         }
         void ZB3_CPS_SendComplete(AsyncSocket sender) { }
         void ZB3_CPS_OnConnect(AsyncSocket sender)
@@ -2928,13 +2423,7 @@ namespace LTSP_Management
         {
             try
             {
-                //if (InvokeRequired)
-                //{
-                //    Invoke(new ILKTechnologies_PLC.AsyncSocket.OnSendCompleteEvent(ZB3_CPS_OnTimeout), this);
-                //    return;
-                //}
-
-                ZB3_CPS_Client.Reset();
+                SafeResetZB3_CPS();
                 DebugTextBox.UpdateDebugWindow("ZB3_CPS Socket Timeout Fault!");
             }
             catch (Exception ex)

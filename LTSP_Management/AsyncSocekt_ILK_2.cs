@@ -1367,8 +1367,6 @@ namespace ILKTechnologies_PLC
                 if(DebugTextBox != null) DebugTextBox.UpdateDebugWindow(value);
 
                 Reset();
-
-
             }
         }
         private void TimerCallback(object State)

@@ -92,11 +92,14 @@ namespace LTSP_Management
 
             Event_Timer.AutoReset = true;
             Event_Timer.Enabled = true;
-            Event_Timer.Interval = 200;
+            Event_Timer.Interval = 250;
             Event_Timer.Elapsed += new System.Timers.ElapsedEventHandler(Event_Timer_Tick);
 
             tmrService.Enabled = false;
             //tmrService.Interval = 200;
+
+            tabControl.SelectedIndex = 1;
+
 
             AppDomain.CurrentDomain.UnhandledException += UnhandledExceptionHandler;
 
@@ -440,53 +443,6 @@ namespace LTSP_Management
             output[0] = byte4;
 
             return output;
-        }
-
-        private byte[] MakeCommand_CLODS(byte[] recvData)
-        {
-            byte[] sendData = new byte[recvData.Length];
-
-            //Copy Heartbeat component.
-            Array.Copy(recvData, sendData, 2);
-
-            //Make Data
-            if (GlobalVar.TZ_offload_cycle) SetBit(ref sendData[2], 0); // 1
-            if (GlobalVar.TZ_mount_cycle) SetBit(ref sendData[2], 1); // 2
-            if (GlobalVar.SPRD_TWL_Locked) SetBit(ref sendData[2], 2); // 4
-            if (GlobalVar.SPRD_TWL_Unlocked) SetBit(ref sendData[2], 3); // 8
-            if (GlobalVar.SPRD_Landed) SetBit(ref sendData[2], 4); // 16
-            if (GlobalVar.CHS_XT) SetBit(ref sendData[2], 5); // 32
-            if (GlobalVar.CHS_CST) SetBit(ref sendData[2], 6); // 32
-
-            if (GlobalVar.LaneNum > 0 && GlobalVar.LaneNum < 7)
-            {
-                if (GlobalVar.CLODS_sVar.bEnableProcess) SetBit(ref sendData[3], 0);
-                
-                var temp_bytes = FromShortToByte(GlobalVar.LaneNum);
-                Array.Copy(temp_bytes, 0, sendData, 4, 2);
-            }
-
-            return sendData;
-        }
-        private void ParseCommand_CLODS(byte[] recvData)
-        {
-            var byte2 = (byte)recvData[2];
-            GlobalVar.CLODS_sVar.bModelLoaded = GetBit(byte2, 0);
-            GlobalVar.CLODS_sVar.bModelInitialized = GetBit(byte2, 1);
-            GlobalVar.CLODS_sVar.bCLODS_Left_Cam_Connected = GetBit(byte2, 2);
-            GlobalVar.CLODS_sVar.bCLODS_Right_Cam_Connected = GetBit(byte2, 3);
-
-            GlobalVar.CLODS_sVar.bEnabledProcess = GetBit(byte2, 5);
-
-            var byte3 = (byte)recvData[3];
-            GlobalVar.CLODS_sVar.bDetectedXT = GetBit(byte3, 0);
-            GlobalVar.CLODS_sVar.bDetectedCST = GetBit(byte3, 1);
-            GlobalVar.CLODS_sVar.bCLODS_Landout_Detected_Left = GetBit(byte3, 2);
-            GlobalVar.CLODS_sVar.bCLODS_Landout_Detected_Right = GetBit(byte3, 3);
-            GlobalVar.CLODS_sVar.bCLODS_CLPS_Detected_Left = GetBit(byte3, 4);
-            GlobalVar.CLODS_sVar.bCLODS_CLPS_Detected_Right = GetBit(byte3, 5);
-            GlobalVar.CLODS_sVar.bCLODS_CLPS_OK_Detected_Left = GetBit(byte3, 6);
-            GlobalVar.CLODS_sVar.bCLODS_CLPS_OK_Detected_Right = GetBit(byte3, 7);
         }
 
         private bool HeartBeat_Check_CPS()
@@ -3254,8 +3210,6 @@ namespace LTSP_Management
                     if (GlobalVar.RLT_Enable) RLT_ConnectionCheck();
                     if (GlobalVar.RRT_Enable) RRT_ConnectionCheck();
 
-                    if (GlobalVar.CLODS_Enable) CLODS_ConnectionCheck();
-
                     //for now disabled.
                     if (GlobalVar.CPS_Enable) CPS_ConnectionCheck();
 
@@ -3331,8 +3285,6 @@ namespace LTSP_Management
 
                     if (GlobalVar.RLT_Enable) RLT_ConnectionCheck();
                     if (GlobalVar.RRT_Enable) RRT_ConnectionCheck();
-
-                    if (GlobalVar.CLODS_Enable) CLODS_ConnectionCheck();
 
                     //for now disabled.
                     if (GlobalVar.CPS_Enable)
@@ -3658,27 +3610,6 @@ namespace LTSP_Management
                 IOItems.SetValue(IOList, "Se_CPS_Lane4_RD", (short)GlobalVar.CPS_Lane_RD[3]);
                 IOItems.SetValue(IOList, "Se_CPS_Lane5_RD", (short)GlobalVar.CPS_Lane_RD[4]);
                 IOItems.SetValue(IOList, "Se_CPS_Lane6_RD", (short)GlobalVar.CPS_Lane_RD[5]);
-
-                //CLODS
-                if (CLODS_Client != null) IOItems.SetValue(IOList, "Se_CLODS_Sck_Connected", (bool)CLODS_Client.Connected);
-                else IOItems.SetValue(IOList, "Se_CLODS_Sck_Connected", (bool)false);
-
-                IOItems.SetValue(IOList, "Se_CLODS_Model_Loaded", (bool)GlobalVar.CLODS_sVar.bModelLoaded);
-                IOItems.SetValue(IOList, "Se_CLODS_Model_Initialized", (bool)GlobalVar.CLODS_sVar.bModelInitialized);
-                IOItems.SetValue(IOList, "Se_CLODS_Left_Cam_Connected", (bool)GlobalVar.CLODS_sVar.bCLODS_Left_Cam_Connected);
-                IOItems.SetValue(IOList, "Se_CLODS_Right_Cam_Connected", (bool)GlobalVar.CLODS_sVar.bCLODS_Right_Cam_Connected);
-                IOItems.SetValue(IOList, "Se_CLODS_Enabled", (bool)GlobalVar.CLODS_sVar.bEnabledProcess);
-
-                IOItems.SetValue(IOList, "Se_CLODS_Detected_XT", (bool)GlobalVar.CLODS_sVar.bDetectedXT);
-                IOItems.SetValue(IOList, "Se_CLODS_Detected_CST", (bool)GlobalVar.CLODS_sVar.bDetectedCST);
-
-                IOItems.SetValue(IOList, "Se_CLODS_Landout_Detected_Left", (bool)GlobalVar.CLODS_sVar.bCLODS_Landout_Detected_Left);
-                IOItems.SetValue(IOList, "Se_CLODS_Landout_Detected_Right", (bool)GlobalVar.CLODS_sVar.bCLODS_Landout_Detected_Right);
-                IOItems.SetValue(IOList, "Se_CLODS_CLPS_Detected_Left", (bool)GlobalVar.CLODS_sVar.bCLODS_CLPS_Detected_Left);
-                IOItems.SetValue(IOList, "Se_CLODS_CLPS_Detected_Right", (bool)GlobalVar.CLODS_sVar.bCLODS_CLPS_Detected_Right);
-                IOItems.SetValue(IOList, "Se_CLODS_CLPS_OK_Detected_Left", (bool)GlobalVar.CLODS_sVar.bCLODS_CLPS_OK_Detected_Left);
-                IOItems.SetValue(IOList, "Se_CLODS_CLPS_OK_Detected_Right", (bool)GlobalVar.CLODS_sVar.bCLODS_CLPS_OK_Detected_Right);
-
             }
             catch (Exception ex)
             {
