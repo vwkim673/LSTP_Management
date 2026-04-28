@@ -867,8 +867,8 @@ namespace LTSP_Management
         public static short Crane_Version_Info;
         public static short Crane_ID;
 
-        public static short BlockNum = -1;
-        public static short LaneNum = -1;
+        public static short BlockNum = 0;
+        public static short LaneNum = 0;
 
         public static bool NewJob_Pulse = false;
 

@@ -474,8 +474,8 @@ namespace LTSP_Management
         {
             try
             {
-                DebugTextBox.UpdateDebugWindow("Disconnecting FLZ Client from server!");
-                if (FLZ_Client.Connected) FLZ_Client.Disconnect();
+                DebugTextBox.UpdateDebugWindow("[FLZ] Disconnect");
+                if (FLZ_Client.Connected) { DebugTextBox.UpdateDebugWindow("Disconnecting FLZ Client from server!"); FLZ_Client.Disconnect(); }
             }
             catch (Exception ex)
             {

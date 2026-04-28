@@ -488,10 +488,11 @@ namespace LTSP_Management
             if (GlobalVar.CPS_Lane_Reset[5]) SetBit(ref sendData[6], 5);
 
             //short Block num from 7, 8
-            var temp_bytes78 = FromShortToByte(GlobalVar.BlockNum);
-            Array.Copy(temp_bytes78, 0, sendData, 7, 2);
-
-
+            if (GlobalVar.BlockNum > 0 && GlobalVar.BlockNum < 30)
+            {
+                var temp_bytes78 = FromShortToByte(GlobalVar.BlockNum);
+                Array.Copy(temp_bytes78, 0, sendData, 7, 2);
+            }
             return sendData;
         }
         private void ParseCommand_CPS(byte[] recvData)
@@ -3201,7 +3202,6 @@ namespace LTSP_Management
             {
                 if (GlobalVar.Reconnection_Delay.AddSeconds(3) < DateTime.Now)
                 {
-
                     if (GlobalVar.FLZ_Enable && GlobalVar.FLZ_ip != null) FLZ_ConnectionCheck();
                     if (GlobalVar.FRZ_Enable && GlobalVar.FRZ_ip != null) FRZ_ConnectionCheck();
                     if (GlobalVar.CLZ_Enable && GlobalVar.CLZ_ip != null) CLZ_ConnectionCheck();
@@ -4517,8 +4517,10 @@ namespace LTSP_Management
                 GlobalVar.CPS_worker.Dispose();
                 GlobalVar.CPS_worker = null;
             }
-
+            Debug.WriteLine("Form Closing?");
             DebugTextBox.Shutdown();
+
+
         }
 
         private async void btnNginxDownload_Click(object sender, EventArgs e)
